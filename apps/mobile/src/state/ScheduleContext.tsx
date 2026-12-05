@@ -66,8 +66,7 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const loaded = await repo.load();
-        const alreadySeeded = await AsyncStorage.getItem(SEED_FLAG);
-        if (loaded.length === 0 && !alreadySeeded) {
+        if (loaded.length === 0) {
           const samples = sampleDayItems(localDayISO());
           await repo.save(samples);
           await AsyncStorage.setItem(SEED_FLAG, '1');

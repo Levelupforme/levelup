@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { colors } from '@/src/theme/tokens';
 
@@ -12,7 +12,7 @@ const cards = [
 
 export default function StatsScreen() {
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <ScreenBackdrop>
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={styles.eyebrow}>통계</Text>
@@ -29,21 +29,17 @@ export default function StatsScreen() {
           ))}
         </View>
       </View>
-    </SafeAreaView>
+    </ScreenBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    backgroundColor: colors.background,
-    flex: 1,
-  },
   content: {
     flex: 1,
-    gap: 24,
-    paddingBottom: 116,
+    gap: 18,
+    paddingBottom: 130,
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 8,
   },
   header: {
     gap: 8,
@@ -55,10 +51,9 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.text,
-    fontSize: 31,
+    fontSize: 30,
     fontWeight: '800',
     letterSpacing: -0.5,
-    lineHeight: 38,
   },
   subtitle: {
     color: colors.textMuted,
@@ -66,20 +61,19 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   cardList: {
-    gap: 14,
+    gap: 12,
   },
   card: {
     gap: 8,
-    padding: 20,
   },
   cardTitle: {
     color: colors.text,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '800',
   },
   cardCopy: {
     color: colors.textMuted,
     fontSize: 14,
-    lineHeight: 21,
+    lineHeight: 20,
   },
 });

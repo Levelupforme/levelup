@@ -12,7 +12,7 @@ type ScheduleRowProps = {
 function formatTimeRange(item: ScheduleItem) {
   const start = new Date(item.startsAt);
   const end = new Date(item.endsAt);
-  const options = { hour: '2-digit', minute: '2-digit' } as const;
+  const options = { hour: 'numeric', minute: '2-digit' } as const;
   return `${start.toLocaleTimeString([], options)} - ${end.toLocaleTimeString([], options)}`;
 }
 
@@ -48,13 +48,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: 14,
-    minHeight: 76,
-    paddingLeft: 12,
+    minHeight: 78,
+    paddingLeft: 14,
+    paddingRight: 16,
+    paddingVertical: 16,
   },
   accent: {
     borderRadius: radii.pill,
-    height: 44,
-    width: 5,
+    height: 42,
+    width: 4,
   },
   content: {
     flex: 1,
@@ -76,20 +78,20 @@ const styles = StyleSheet.create({
   checkbox: {
     alignItems: 'center',
     borderColor: colors.remaining,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 2,
     height: 28,
     justifyContent: 'center',
     width: 28,
   },
   checkboxChecked: {
-    backgroundColor: colors.completed,
-    borderColor: colors.completed,
+    backgroundColor: colors.accentBlue,
+    borderColor: colors.accentBlue,
   },
   checkmark: {
     color: colors.card,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
-    lineHeight: 18,
+    lineHeight: 17,
   },
 });

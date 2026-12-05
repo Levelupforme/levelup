@@ -10,7 +10,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
     borderRadius: radii.card,
-    padding: 16,
+    padding: 18,
     ...shadows.soft,
   },
 });

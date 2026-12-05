@@ -1,89 +1,143 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
-import { colors, radii } from '@/src/theme/tokens';
-
-const assistantGradient = [colors.lavender, colors.peach] as const;
+import { colors, radii, shadows } from '@/src/theme/tokens';
 
 export default function AssistantScreen() {
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <LinearGradient
-        colors={assistantGradient}
-        end={{ x: 1, y: 1 }}
-        start={{ x: 0, y: 0 }}
-        style={styles.background}
-      >
+    <ScreenBackdrop variant="assistant">
+      <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>어시스턴트</Text>
-          <Text style={styles.title}>일정의 다음 수를 함께 찾아요</Text>
-          <Text style={styles.subtitle}>Phase 2에서 루틴 추천과 대화형 조정이 열릴 예정이에요.</Text>
+          <View style={styles.botBadge}>
+            <Text style={styles.botGlyph}>🤖</Text>
+          </View>
+          <Text style={styles.title}>AI Assistant</Text>
         </View>
 
-        <SoftCard style={styles.card}>
-          <Text style={styles.cardTitle}>곧 대화형 추천이 도착해요</Text>
-          <Text style={styles.cardCopy}>완료 패턴을 보고 내일의 우선순위와 쉬는 시간을 제안할게요.</Text>
-        </SoftCard>
-      </LinearGradient>
-    </SafeAreaView>
+        <View style={styles.thread}>
+          <SoftCard style={styles.botBubble}>
+            <Text style={styles.bubbleText}>
+              오늘 일정을 확인했어요. 비어 있는 저녁 시간에 가벼운 운동을 넣어볼까요?
+            </Text>
+          </SoftCard>
+
+          <View style={styles.userBubble}>
+            <Text style={styles.userBubbleText}>저녁 7시에 운동 넣어줘</Text>
+          </View>
+
+          <Text style={styles.analyzing}>● 분석 중...</Text>
+        </View>
+
+        <View style={styles.composer}>
+          <TextInput
+            editable={false}
+            placeholder="Message..."
+            placeholderTextColor={colors.textMuted}
+            style={styles.input}
+          />
+          <View style={styles.sendButton}>
+            <Text style={styles.sendGlyph}>➤</Text>
+          </View>
+        </View>
+      </View>
+    </ScreenBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    backgroundColor: colors.background,
+  content: {
     flex: 1,
-  },
-  background: {
-    flex: 1,
-    gap: 24,
-    paddingBottom: 116,
+    gap: 18,
+    paddingBottom: 120,
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 8,
   },
   header: {
-    gap: 8,
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
   },
-  eyebrow: {
-    alignSelf: 'flex-start',
+  botBadge: {
+    alignItems: 'center',
     backgroundColor: colors.card,
     borderRadius: radii.pill,
-    color: colors.accentBlue,
-    fontSize: 13,
-    fontWeight: '800',
-    overflow: 'hidden',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+    ...shadows.soft,
+  },
+  botGlyph: {
+    fontSize: 18,
   },
   title: {
     color: colors.text,
-    fontSize: 31,
+    fontSize: 22,
     fontWeight: '800',
-    letterSpacing: -0.5,
-    lineHeight: 38,
   },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: 15,
-    lineHeight: 22,
+  thread: {
+    flex: 1,
+    gap: 14,
   },
-  card: {
-    backgroundColor: '#FDFEFF',
-    borderColor: colors.peach,
-    borderWidth: 1,
-    gap: 10,
-    padding: 22,
+  botBubble: {
+    alignSelf: 'flex-start',
+    maxWidth: '88%',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
-  cardTitle: {
+  bubbleText: {
     color: colors.text,
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  cardCopy: {
-    color: colors.textMuted,
     fontSize: 15,
     lineHeight: 22,
+  },
+  userBubble: {
+    alignSelf: 'flex-end',
+    backgroundColor: colors.chipActive,
+    borderRadius: 22,
+    maxWidth: '80%',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  userBubbleText: {
+    color: colors.card,
+    fontSize: 15,
+    fontWeight: '600',
+    lineHeight: 22,
+  },
+  analyzing: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  composer: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radii.pill,
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    ...shadows.soft,
+  },
+  input: {
+    color: colors.text,
+    flex: 1,
+    fontSize: 15,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  sendButton: {
+    alignItems: 'center',
+    backgroundColor: colors.accentBlue,
+    borderRadius: radii.pill,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  sendGlyph: {
+    color: colors.card,
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

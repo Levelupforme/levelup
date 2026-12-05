@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ScheduleItem } from '../domain/schedule';
-import { colors, radii } from '../theme/tokens';
+import { colors, radii, shadows } from '../theme/tokens';
 
 type WeekStripProps = {
   items: ScheduleItem[];
@@ -72,6 +72,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     padding: 10,
+    ...shadows.soft,
   },
   day: {
     alignItems: 'center',
@@ -95,7 +96,7 @@ const styles = StyleSheet.create({
     width: 34,
   },
   dateBubbleActive: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.chipActive,
   },
   dateText: {
     color: colors.text,
@@ -111,9 +112,9 @@ const styles = StyleSheet.create({
     width: 5,
   },
   dotActive: {
-    backgroundColor: colors.accentBlue,
+    backgroundColor: 'transparent',
   },
   dotFilled: {
-    backgroundColor: colors.accentBlue,
+    backgroundColor: colors.peach,
   },
 });

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { Timeline } from '@/src/components/Timeline';
 import { WeekStrip } from '@/src/components/WeekStrip';
 import { schedulesForDay } from '@/src/domain/schedule';
@@ -63,28 +63,26 @@ export default function CalendarScreen() {
   const today = localDayISO(new Date());
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <ScreenBackdrop>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>캘린더</Text>
           <Text style={styles.month}>{monthLabel(dayISO)}</Text>
-        </View>
-
-        <View style={styles.modeControl}>
-          {modes.map((item) => {
-            const active = mode === item.value;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                key={item.value}
-                onPress={() => setMode(item.value)}
-                style={[styles.modeButton, active && styles.modeButtonActive]}
-              >
-                <Text style={[styles.modeText, active && styles.modeTextActive]}>{item.label}</Text>
-              </Pressable>
-            );
-          })}
+          <View style={styles.modeControl}>
+            {modes.map((item) => {
+              const active = mode === item.value;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  key={item.value}
+                  onPress={() => setMode(item.value)}
+                  style={[styles.modeButton, active && styles.modeButtonActive]}
+                >
+                  <Text style={[styles.modeText, active && styles.modeTextActive]}>{item.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         <WeekStrip items={items} onSelect={setDayISO} selectedDayISO={dayISO} />
@@ -124,49 +122,45 @@ export default function CalendarScreen() {
           <Timeline dayISO={dayISO} items={dayItems} onToggle={toggle} showNowLine={dayISO === today} />
         )}
       </ScrollView>
-    </SafeAreaView>
+    </ScreenBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    backgroundColor: colors.background,
-    flex: 1,
-  },
   content: {
-    gap: 20,
-    paddingBottom: 120,
+    gap: 18,
+    paddingBottom: 130,
     paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingTop: 8,
   },
   header: {
-    gap: 8,
-  },
-  eyebrow: {
-    color: colors.accentBlue,
-    fontSize: 13,
-    fontWeight: '800',
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
   month: {
     color: colors.text,
-    fontSize: 32,
+    flex: 1,
+    fontSize: 30,
     fontWeight: '800',
     letterSpacing: -0.5,
+    paddingRight: 12,
   },
   modeControl: {
     backgroundColor: colors.card,
     borderRadius: radii.pill,
     flexDirection: 'row',
-    padding: 5,
+    padding: 4,
+    ...shadows.soft,
   },
   modeButton: {
     alignItems: 'center',
     borderRadius: radii.pill,
-    flex: 1,
-    paddingVertical: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   modeButtonActive: {
-    backgroundColor: colors.accentBlue,
+    backgroundColor: colors.chipActive,
   },
   modeText: {
     color: colors.textMuted,

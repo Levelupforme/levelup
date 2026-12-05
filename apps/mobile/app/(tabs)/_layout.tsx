@@ -1,4 +1,4 @@
-import { Link, Tabs, usePathname } from 'expo-router';
+import { Tabs, usePathname, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import { ColorValue, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,9 +9,42 @@ import { colors, radii, shadows } from '@/src/theme/tokens';
 
 type SymbolName = ComponentProps<typeof SymbolView>['name'];
 
-function TabIcon({ color, name }: { color: ColorValue; name: SymbolName }) {
-  return <SymbolView name={name} tintColor={color} size={24} />;
-}
+type SoftTabRoute = {
+  key: string;
+  name: string;
+};
+
+type SoftTabBarProps = {
+  state: {
+    index: number;
+    routes: SoftTabRoute[];
+  };
+  navigateToTab: (routeKey: string) => void;
+};
+
+const TAB_META: Record<
+  string,
+  { label: string; icon: SymbolName; iconActive?: SymbolName }
+> = {
+  index: {
+    label: '홈',
+    icon: { ios: 'house', android: 'home', web: 'home' },
+    iconActive: { ios: 'house.fill', android: 'home', web: 'home' },
+  },
+  calendar: {
+    label: '캘린더',
+    icon: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
+  },
+  assistant: {
+    label: '어시스턴트',
+    icon: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
+  },
+  stats: {
+    label: '통계',
+    icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
+    iconActive: { ios: 'chart.bar.fill', android: 'bar_chart', web: 'bar_chart' },
+  },
+};
 
 function localDayISO(d = new Date()): string {
   const y = d.getFullYear();
@@ -20,110 +53,145 @@ function localDayISO(d = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
-export default function TabLayout() {
+function TabIcon({ color, name }: { color: ColorValue; name: SymbolName }) {
+  return <SymbolView name={name} tintColor={color} size={24} />;
+}
+
+function SoftTabBar({ state, navigateToTab }: SoftTabBarProps) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const router = useRouter();
   const { dayISO } = useSchedule();
   const addDay = pathname.includes('calendar') ? dayISO : localDayISO();
+  const bottomPad = Math.max(insets.bottom, 12);
+  const leftRoutes = state.routes.slice(0, 2);
+  const rightRoutes = state.routes.slice(2);
+
+  const renderTab = (route: SoftTabRoute) => {
+    const index = state.routes.findIndex((r) => r.key === route.key);
+    const focused = state.index === index;
+    const meta = TAB_META[route.name];
+    if (!meta) return null;
+    const color = focused ? colors.accentBlue : colors.tabInactive;
+    const icon = focused && meta.iconActive ? meta.iconActive : meta.icon;
+
+    return (
+      <Pressable
+        key={route.key}
+        accessibilityRole="button"
+        accessibilityState={focused ? { selected: true } : {}}
+        accessibilityLabel={meta.label}
+        onPress={() => {
+          if (!focused) navigateToTab(route.key);
+        }}
+        style={styles.tabItem}
+      >
+        <TabIcon color={color} name={icon} />
+        <Text style={[styles.tabLabel, { color }]}>{meta.label}</Text>
+      </Pressable>
+    );
+  };
 
   return (
-    <View style={styles.shell}>
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          tabBarActiveTintColor: colors.accentBlue,
-          tabBarInactiveTintColor: colors.tabInactive,
-          tabBarLabelStyle: styles.tabLabel,
-          tabBarStyle: [styles.tabBar, { height: 68 + insets.bottom, paddingBottom: 8 + insets.bottom }],
-        }}
-      >
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: '홈',
-            tabBarIcon: ({ color }) => (
-              <TabIcon color={color} name={{ ios: 'house.fill', android: 'home', web: 'home' }} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="calendar"
-          options={{
-            title: '캘린더',
-            tabBarIcon: ({ color }) => (
-              <TabIcon color={color} name={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="assistant"
-          options={{
-            title: '어시스턴트',
-            tabBarIcon: ({ color }) => (
-              <TabIcon color={color} name={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="stats"
-          options={{
-            title: '통계',
-            tabBarIcon: ({ color }) => (
-              <TabIcon color={color} name={{ ios: 'chart.bar.fill', android: 'bar_chart', web: 'bar_chart' }} />
-            ),
-          }}
-        />
-      </Tabs>
+    <View pointerEvents="box-none" style={styles.tabBarWrap}>
+      <View style={[styles.tabBar, { paddingBottom: bottomPad }]}>
+        <View style={styles.tabRow}>
+          {leftRoutes.map((route) => renderTab(route))}
+          <View style={styles.centerGap} />
+          {rightRoutes.map((route) => renderTab(route))}
+        </View>
+      </View>
 
-      <Link href={`/add?day=${addDay}`} asChild>
-        <Pressable
-          accessibilityLabel="일정 추가"
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.addButton,
-            { bottom: 34 + insets.bottom, opacity: pressed ? 0.82 : 1 },
-          ]}
-        >
-          <Text style={styles.addButtonText}>+</Text>
-        </Pressable>
-      </Link>
+      <Pressable
+        accessibilityLabel="일정 추가"
+        accessibilityRole="button"
+        onPress={() => router.push(`/add?day=${addDay}`)}
+        style={({ pressed }) => [
+          styles.addButton,
+          {
+            bottom: bottomPad + 22,
+            opacity: pressed ? 0.88 : 1,
+            transform: [{ translateX: -36 }, { scale: pressed ? 0.96 : 1 }],
+          },
+        ]}
+      >
+        <Text style={styles.addButtonText}>+</Text>
+      </Pressable>
     </View>
   );
 }
 
+export default function TabLayout() {
+  return (
+    <Tabs
+      tabBar={(props) => (
+        <SoftTabBar state={props.state} navigateToTab={props.navigateToTab} />
+      )}
+      screenOptions={{
+        headerShown: false,
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: '홈' }} />
+      <Tabs.Screen name="calendar" options={{ title: '캘린더' }} />
+      <Tabs.Screen name="assistant" options={{ title: '어시스턴트' }} />
+      <Tabs.Screen name="stats" options={{ title: '통계' }} />
+    </Tabs>
+  );
+}
+
 const styles = StyleSheet.create({
-  shell: {
-    flex: 1,
+  tabBarWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   tabBar: {
-    backgroundColor: colors.card,
-    borderTopColor: 'rgba(255,255,255,0.7)',
-    borderTopWidth: 1,
-    paddingTop: 8,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 12,
     ...shadows.soft,
   },
+  tabRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+  },
+  tabItem: {
+    alignItems: 'center',
+    flex: 1,
+    gap: 3,
+    justifyContent: 'center',
+    minHeight: 48,
+  },
+  centerGap: {
+    width: 78,
+  },
   tabLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '600',
   },
   addButton: {
     alignItems: 'center',
-    alignSelf: 'center',
     backgroundColor: colors.accentBlue,
-    borderColor: colors.card,
+    borderColor: '#FFFFFF',
     borderRadius: radii.plus,
-    borderWidth: 5,
-    height: 64,
+    borderWidth: 6,
+    height: 72,
     justifyContent: 'center',
+    left: '50%',
     position: 'absolute',
-    width: 64,
-    ...shadows.soft,
+    width: 72,
+    zIndex: 100,
+    ...shadows.plus,
   },
   addButtonText: {
     color: colors.card,
-    fontSize: 36,
-    fontWeight: '600',
-    lineHeight: 40,
-    marginTop: -4,
+    fontSize: 40,
+    fontWeight: '500',
+    lineHeight: 42,
+    marginTop: -2,
   },
 });

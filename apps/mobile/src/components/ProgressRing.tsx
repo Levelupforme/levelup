@@ -1,5 +1,7 @@
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, radii } from '../theme/tokens';
+import Svg, { Circle } from 'react-native-svg';
+
+import { colors } from '../theme/tokens';
 
 type ProgressRingProps = {
   total: number;
@@ -11,108 +13,133 @@ type ProgressRingProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const TICK_COUNT = 60;
-const TICK_WIDTH = 8;
-const TICK_HEIGHT = 12;
-
-function percentage(rate: number) {
-  return `${Math.round(Math.max(0, Math.min(1, rate)) * 100)}%`;
-}
-
 export function ProgressRing({
   total,
   completed,
   inProgress,
   left,
   rate,
-  size = 156,
+  size = 118,
   style,
 }: ProgressRingProps) {
-  const clampedRate = Math.max(0, Math.min(1, rate));
-  const ringSize = {
-    width: size,
-    height: size,
-    borderRadius: size / 2,
-  };
-  const radius = size / 2 - TICK_HEIGHT / 2;
+  const stroke = 12;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const completedLen = circumference * (total === 0 ? 0 : completed / total);
+  const inProgressLen = circumference * (total === 0 ? 0 : inProgress / total);
+  const remainingLen = circumference - completedLen - inProgressLen;
 
   return (
     <View
-      style={[styles.container, style]}
+      accessibilityLabel={`오늘 일정 ${total}개, 완료 ${completed}, 진행 ${inProgress}, 남음 ${left}`}
       accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(clampedRate * 100) }}
-      accessibilityLabel={`오늘 일정 진행률 ${percentage(clampedRate)}`}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(Math.max(0, Math.min(1, rate)) * 100) }}
+      style={[styles.wrap, style]}
     >
-      <View style={[styles.ring, ringSize]}>
-        <View pointerEvents="none" style={styles.ticks}>
-          {Array.from({ length: TICK_COUNT }, (_, index) => {
-            const filled = (index + 0.5) / TICK_COUNT <= clampedRate;
-            const angle = (index / TICK_COUNT) * 360;
-            return (
-              <View
-                key={index}
-                style={[
-                  styles.tick,
-                  {
-                    backgroundColor: filled ? colors.completed : colors.remaining,
-                    transform: [{ rotate: `${angle}deg` }, { translateY: -radius }],
-                  },
-                ]}
-              />
-            );
-          })}
-        </View>
-        <Text style={styles.rate}>{percentage(clampedRate)}</Text>
-        <Text style={styles.total}>오늘 일정 {total}개</Text>
+      <View style={styles.legend}>
+        <LegendDot color={colors.completed} label={`${completed}개 완료`} />
+        <LegendDot color={colors.inProgress} label={`${inProgress}개 진행 중`} />
+        <LegendDot color={colors.remaining} label={`${left}개 남음`} />
       </View>
 
-      <View style={styles.counts}>
-        <Text style={styles.countText}>완료 {completed}</Text>
-        <Text style={styles.countText}>진행 {inProgress}</Text>
-        <Text style={styles.countText}>남음 {left}</Text>
+      <View style={{ width: size, height: size }}>
+        <Svg width={size} height={size}>
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            fill="none"
+            r={radius}
+            stroke={colors.remaining}
+            strokeDasharray={`${remainingLen} ${circumference}`}
+            strokeDashoffset={-(completedLen + inProgressLen)}
+            strokeLinecap="round"
+            strokeWidth={stroke}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            fill="none"
+            r={radius}
+            stroke={colors.inProgress}
+            strokeDasharray={`${inProgressLen} ${circumference}`}
+            strokeDashoffset={-completedLen}
+            strokeLinecap="round"
+            strokeWidth={stroke}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            fill="none"
+            r={radius}
+            stroke={colors.completed}
+            strokeDasharray={`${completedLen} ${circumference}`}
+            strokeLinecap="round"
+            strokeWidth={stroke}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        </Svg>
+        <View style={styles.centerLabel}>
+          <Text style={styles.centerCount}>{total}</Text>
+          <Text style={styles.centerCaption}>오늘 일정</Text>
+        </View>
       </View>
     </View>
   );
 }
 
+function LegendDot({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={styles.legendRow}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text style={styles.legendText}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
+  wrap: {
     alignItems: 'center',
+    flexDirection: 'row',
+    gap: 18,
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  legend: {
+    flex: 1,
     gap: 12,
   },
-  ring: {
+  legendRow: {
     alignItems: 'center',
-    backgroundColor: colors.card,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 10,
   },
-  ticks: {
+  dot: {
+    borderRadius: 999,
+    height: 10,
+    width: 10,
+  },
+  legendText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  centerLabel: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tick: {
-    borderRadius: radii.pill,
-    height: TICK_HEIGHT,
-    position: 'absolute',
-    width: TICK_WIDTH,
-  },
-  rate: {
+  centerCount: {
     color: colors.text,
-    fontSize: 32,
-    fontWeight: '700',
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
-  total: {
-    color: colors.textMuted,
-    fontSize: 13,
-    marginTop: 2,
-  },
-  counts: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  countText: {
+  centerCaption: {
     color: colors.textMuted,
     fontSize: 12,
     fontWeight: '600',
+    marginTop: 2,
   },
 });
