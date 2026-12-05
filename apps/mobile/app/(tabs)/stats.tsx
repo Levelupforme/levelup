@@ -6,18 +6,12 @@ import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { UnlockList } from '@/src/components/UnlockList';
 import { XpBar } from '@/src/components/XpBar';
+import { badgeLabel } from '@/src/domain/badges';
 import { BOND_WEEKLY_CHECK, POINTS_WEEKLY_CHECK, XP_WEEKLY_CHECK } from '@/src/domain/xp';
 import { isSunday, parseDayParts, weekStartMondayISO } from '@/src/domain/weeklyCheck';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useReview } from '@/src/state/ReviewContext';
 import { colors, radii } from '@/src/theme/tokens';
-
-const STICKER_LABELS: Record<string, string> = {
-  sticker_spark: '스파크 스티커',
-  sticker_flame: '플레임 스티커',
-  sticker_moon: '문 스티커',
-  sticker_crown: '크라운 스티커',
-};
 
 function localDayISO(d = new Date()): string {
   const y = d.getFullYear();
@@ -204,14 +198,14 @@ export default function StatsScreen() {
         </SoftCard>
 
         <SoftCard style={styles.card}>
-          <Text style={styles.cardTitle}>도감</Text>
+          <Text style={styles.cardTitle}>도감 · 뱃지</Text>
           {profile.stickers.length === 0 ? (
-            <Text style={styles.empty}>아직 스티커가 없어요</Text>
+            <Text style={styles.empty}>아직 뱃지가 없어요. 스트릭을 이어가 보세요.</Text>
           ) : (
             <View style={styles.list}>
               {profile.stickers.map((id) => (
                 <Text key={id} style={styles.sticker}>
-                  {STICKER_LABELS[id] ?? id}
+                  {badgeLabel(id)}
                 </Text>
               ))}
             </View>

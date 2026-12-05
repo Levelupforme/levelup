@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { BadgeStrip } from '@/src/components/BadgeStrip';
 import { CharacterCard } from '@/src/components/CharacterCard';
 import { ProgressRing } from '@/src/components/ProgressRing';
 import { ScheduleRow } from '@/src/components/ScheduleRow';
@@ -89,6 +90,8 @@ export default function HomeScreen() {
             </View>
           </View>
         </View>
+
+        <BadgeStrip stickerIds={profile.stickers} />
 
         <View style={styles.chips}>
           {chips.map((chip) => {
