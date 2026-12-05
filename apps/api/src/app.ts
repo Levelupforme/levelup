@@ -1,16 +1,19 @@
 import { Hono } from 'hono';
 import { requireAuth, type AuthVars } from './middleware/auth.ts';
 import { authRoutes } from './routes/auth.ts';
+import { googleCallbackRoutes, registerCalendarRoutes } from './routes/calendar.ts';
 import { registerSyncRoutes } from './routes/sync.ts';
 
 export function createApp() {
   const app = new Hono();
   app.get('/health', (c) => c.json({ ok: true }));
   app.route('/v1/auth', authRoutes);
+  app.route('/v1/calendar/google', googleCallbackRoutes);
 
   const api = new Hono<{ Variables: AuthVars }>();
   api.use('*', requireAuth);
   registerSyncRoutes(api);
+  registerCalendarRoutes(api);
   app.route('/v1', api);
   return app;
 }

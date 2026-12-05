@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { apiFetch } from '@/src/api/client';
+import { beginGoogleConnect, runGoogleImport } from '@/src/api/googleCalendar';
+import { syncPullAll } from '@/src/api/sync';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { UnlockList } from '@/src/components/UnlockList';
@@ -43,7 +46,11 @@ export default function StatsScreen() {
   const [weeklyMemo, setWeeklyMemo] = useState('');
   const [weeklyError, setWeeklyError] = useState('');
   const [savingWeekly, setSavingWeekly] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState('');
+  const [googleIsError, setGoogleIsError] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState<'connect' | 'import' | null>(null);
   const savingRef = useRef(false);
+  const googleBusyRef = useRef<'connect' | 'import' | null>(null);
   const todayISO = localDayISO();
   const sunday = isSunday(todayISO);
   const weekStart = weekStartMondayISO(todayISO);
@@ -70,6 +77,50 @@ export default function StatsScreen() {
     } finally {
       savingRef.current = false;
       setSavingWeekly(false);
+    }
+  }
+
+  function showGoogleStatus(message: string, error: boolean) {
+    setGoogleIsError(error);
+    setGoogleStatus(message);
+  }
+
+  async function handleGoogleConnect() {
+    if (googleBusyRef.current) return;
+    googleBusyRef.current = 'connect';
+    setGoogleBusy('connect');
+    setGoogleStatus('');
+    try {
+      const result = await beginGoogleConnect(
+        () => apiFetch('/v1/calendar/google/start'),
+        (url) => Linking.openURL(url),
+      );
+      showGoogleStatus(result.ok ? '연동 창을 열었어요. 돌아온 뒤 가져오기를 눌러 주세요.' : result.message, !result.ok);
+    } finally {
+      googleBusyRef.current = null;
+      setGoogleBusy(null);
+    }
+  }
+
+  async function handleGoogleImport() {
+    if (googleBusyRef.current) return;
+    googleBusyRef.current = 'import';
+    setGoogleBusy('import');
+    setGoogleStatus('');
+    try {
+      const result = await runGoogleImport(
+        () => apiFetch('/v1/calendar/google/import', { method: 'POST' }),
+        () => syncPullAll(),
+      );
+      const message = result.ok
+        ? result.imported === 0
+          ? '가져올 일정이 없었어요.'
+          : `${result.imported}개를 가져왔어요.`
+        : result.message;
+      showGoogleStatus(message, !result.ok);
+    } finally {
+      googleBusyRef.current = null;
+      setGoogleBusy(null);
     }
   }
 
@@ -210,6 +261,27 @@ export default function StatsScreen() {
               ))}
             </View>
           )}
+        </SoftCard>
+
+        <SoftCard style={styles.card}>
+          <Text style={styles.cardTitle}>Google 캘린더 가져오기</Text>
+          {googleStatus ? <Text style={googleIsError ? styles.error : styles.empty}>{googleStatus}</Text> : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={googleBusy !== null}
+            onPress={handleGoogleConnect}
+            style={({ pressed }) => [styles.linkButton, (pressed || googleBusy !== null) && styles.linkPressed]}
+          >
+            <Text style={styles.linkText}>{googleBusy === 'connect' ? '여는 중…' : 'Google 캘린더 연동'}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={googleBusy !== null}
+            onPress={handleGoogleImport}
+            style={({ pressed }) => [styles.linkButton, (pressed || googleBusy !== null) && styles.linkPressed]}
+          >
+            <Text style={styles.linkText}>{googleBusy === 'import' ? '가져오는 중…' : '가져오기'}</Text>
+          </Pressable>
         </SoftCard>
 
         <UnlockList level={level} />

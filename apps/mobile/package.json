@@ -37,7 +37,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --experimental-strip-types --test src/domain/**/*.test.ts src/storage/**/*.test.ts src/api/syncPlan.test.ts src/notifications/**/*.test.ts"
+    "test": "node --experimental-strip-types --test src/domain/**/*.test.ts src/storage/**/*.test.ts src/api/syncPlan.test.ts src/api/googleCalendar.test.ts src/notifications/**/*.test.ts"
   },
   "private": true
 }
