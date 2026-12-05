@@ -1,4 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { reactionFor } from '../domain/character';
 import { canWriteDiary, createDiaryEntry, type GrowthDiaryEntry } from '../domain/growthDiary';
@@ -67,24 +68,6 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
   scheduleReadyRef.current = scheduleReady;
   progressReadyRef.current = progressReady;
 
-  useEffect(() => {
-    (async () => {
-      let loaded = createEmptyReviewState('seed_default');
-      try {
-        loaded = await repo.load();
-      } catch {
-        loaded = createEmptyReviewState('seed_default');
-      }
-      const ensured = ensureDiaryWeek(loaded, localDayISO());
-      if (ensured !== loaded) {
-        saveChain.current = saveChain.current.then(() => repo.save(ensured)).catch(() => undefined);
-        await saveChain.current;
-      }
-      setState(ensured);
-      setReady(true);
-    })();
-  }, []);
-
   const persistFrom = useCallback(async (updater: (prev: ReviewState) => ReviewState) => {
     const next = await new Promise<ReviewState>((resolve) => {
       setState((prev) => {
@@ -98,6 +81,50 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
     await saveChain.current;
     return next;
   }, []);
+
+  useEffect(() => {
+    (async () => {
+      const freshSeed = `seed_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      let loaded = createEmptyReviewState(freshSeed);
+      try {
+        loaded = await repo.load();
+      } catch {
+        loaded = createEmptyReviewState(freshSeed);
+      }
+      let shouldSave = false;
+      if (loaded.seed === 'seed_default') {
+        loaded = { ...loaded, seed: freshSeed };
+        shouldSave = true;
+      }
+      const ensured = ensureDiaryWeek(loaded, localDayISO());
+      if (ensured !== loaded) shouldSave = true;
+      if (shouldSave) {
+        saveChain.current = saveChain.current.then(() => repo.save(ensured)).catch(() => undefined);
+        await saveChain.current;
+      }
+      setState(ensured);
+      setReady(true);
+    })();
+  }, []);
+
+  // Roll diary week when the calendar week changes or the app returns to foreground.
+  useEffect(() => {
+    if (!ready) return;
+
+    const refreshDiaryWeek = () => {
+      const today = localDayISO();
+      const weekStart = weekStartMondayISO(today);
+      const current = stateRef.current;
+      if (current.diaryWeekStartISO === weekStart && current.diaryDayISO) return;
+      void persistFrom((prev) => ensureDiaryWeek(prev, today));
+    };
+
+    refreshDiaryWeek();
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') refreshDiaryWeek();
+    });
+    return () => sub.remove();
+  }, [ready, persistFrom]);
 
   const enqueueSubmit = useCallback((task: () => Promise<SubmitResult>) => {
     const run = submitChain.current.then(task, task);
