@@ -90,7 +90,11 @@ export default function HomeScreen() {
             <Text style={styles.emptyDescription}>아래 + 버튼으로 첫 일정을 만들 수 있어요.</Text>
           </SoftCard>
         ) : (
-          filteredItems.map((item) => <ScheduleRow item={item} key={item.id} onToggle={toggle} />)
+          <View style={styles.list}>
+            {filteredItems.map((item) => (
+              <ScheduleRow item={item} key={item.id} onToggle={toggle} />
+            ))}
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -103,13 +107,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    gap: 18,
-    paddingBottom: 116,
+    gap: 20,
+    paddingBottom: 120,
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 12,
   },
   header: {
-    gap: 6,
+    gap: 8,
   },
   eyebrow: {
     color: colors.accentBlue,
@@ -159,11 +163,14 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     gap: 4,
   },
+  list: {
+    gap: 12,
+  },
   sectionHeader: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 2,
+    marginBottom: -4,
   },
   sectionTitle: {
     color: colors.text,

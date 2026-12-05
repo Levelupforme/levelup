@@ -134,13 +134,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    gap: 18,
-    paddingBottom: 116,
+    gap: 20,
+    paddingBottom: 120,
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 12,
   },
   header: {
-    gap: 6,
+    gap: 8,
   },
   eyebrow: {
     color: colors.accentBlue,
