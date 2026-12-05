@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 
+import { NotificationBootstrap } from '@/src/state/NotificationBootstrap';
 import { ProgressProvider } from '@/src/state/ProgressContext';
 import { ReviewProvider } from '@/src/state/ReviewContext';
 import { ScheduleProvider } from '@/src/state/ScheduleContext';
@@ -51,6 +52,7 @@ function RootLayoutNav() {
       <ProgressProvider>
         <ReviewProvider>
           <SyncBootstrap />
+          <NotificationBootstrap />
           <ThemeProvider value={DefaultTheme}>
             <Stack>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

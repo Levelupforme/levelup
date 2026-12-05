@@ -3,6 +3,7 @@ import { registerSyncApplier } from '../api/syncApply';
 import { scheduleSyncDebounced } from '../api/syncBus';
 import { CreateScheduleInput, ScheduleItem, createScheduleItem, toggleComplete } from '../domain/schedule';
 import { todayProgress } from '../domain/progress';
+import { rescheduleUpcomingReminders } from '../notifications/scheduleNotifications';
 import { createAsyncScheduleRepository } from '../storage/scheduleStore';
 
 type ScheduleContextValue = {
@@ -64,25 +65,31 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     return registerSyncApplier('schedules', (data) => {
-      if (Array.isArray(data)) setItems(data as ScheduleItem[]);
+      if (!Array.isArray(data)) return;
+      const next = data as ScheduleItem[];
+      setItems(next);
+      void rescheduleUpcomingReminders(next);
     });
   }, []);
 
   useEffect(() => {
     (async () => {
+      let nextItems: ScheduleItem[] = [];
       try {
         const loaded = await repo.load();
         if (loaded.length === 0) {
-          const samples = sampleDayItems(localDayISO());
-          await repo.save(samples);
-          setItems(samples);
+          nextItems = sampleDayItems(localDayISO());
+          await repo.save(nextItems);
         } else {
-          setItems(loaded);
+          nextItems = loaded;
         }
+        setItems(nextItems);
       } catch {
+        nextItems = [];
         setItems([]);
       } finally {
         setReady(true);
+        void rescheduleUpcomingReminders(nextItems);
       }
     })();
   }, []);
@@ -101,6 +108,7 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
     });
     await saveChain.current;
     if (saved) scheduleSyncDebounced();
+    void rescheduleUpcomingReminders(next);
     return next;
   }, []);
 
