@@ -31,3 +31,31 @@ test('todayProgress computes rate from completed over total', () => {
   assert.equal(p.left, 1);
   assert.equal(p.rate, 0.5);
 });
+
+test('todayProgress excludes skipped items from the rate denominator', () => {
+  const skipped = {
+    ...createScheduleItem({
+      title: 'Skip',
+      kind: 'event',
+      category: 'personal',
+      startsAt: '2026-12-06T08:00:00.000Z',
+      endsAt: '2026-12-06T09:00:00.000Z',
+    }),
+    status: 'skipped' as const,
+  };
+  const done = {
+    ...createScheduleItem({
+      title: 'Done',
+      kind: 'event',
+      category: 'work',
+      startsAt: '2026-12-06T10:00:00.000Z',
+      endsAt: '2026-12-06T11:00:00.000Z',
+    }),
+    status: 'completed' as const,
+  };
+  const p = todayProgress([skipped, done], '2026-12-06');
+  assert.equal(p.total, 2);
+  assert.equal(p.eligible, 1);
+  assert.equal(p.completed, 1);
+  assert.equal(p.rate, 1);
+});

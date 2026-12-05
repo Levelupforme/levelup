@@ -10,6 +10,7 @@ export type ScheduleItem = {
   startsAt: string;
   endsAt: string;
   status: ScheduleStatus;
+  completedAt: string | null;
 };
 
 export type CreateScheduleInput = {
@@ -41,6 +42,7 @@ export function createScheduleItem(input: CreateScheduleInput): ScheduleItem {
     startsAt: input.startsAt,
     endsAt: input.endsAt,
     status: 'pending',
+    completedAt: null,
   };
 }
 
@@ -50,9 +52,9 @@ export function schedulesForDay(items: ScheduleItem[], dayISO: string): Schedule
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
-export function toggleComplete(item: ScheduleItem): ScheduleItem {
-  return {
-    ...item,
-    status: item.status === 'completed' ? 'pending' : 'completed',
-  };
+export function toggleComplete(item: ScheduleItem, atISO: string = new Date().toISOString()): ScheduleItem {
+  if (item.status === 'completed') {
+    return { ...item, status: 'pending', completedAt: null };
+  }
+  return { ...item, status: 'completed', completedAt: atISO };
 }

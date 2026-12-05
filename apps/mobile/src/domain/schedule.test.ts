@@ -47,3 +47,21 @@ test('toggleComplete flips pending to completed', () => {
   assert.equal(done.status, 'completed');
   assert.equal(toggleComplete(done).status, 'pending');
 });
+
+test('toggleComplete sets completedAt and clears it on undo', () => {
+  const item = createScheduleItem({
+    title: 'Notes',
+    kind: 'task',
+    category: 'work',
+    startsAt: '2026-12-06T10:00:00.000Z',
+    endsAt: '2026-12-06T10:30:00.000Z',
+  });
+  assert.equal(item.completedAt, null);
+  const at = '2026-12-06T12:00:00.000Z';
+  const done = toggleComplete(item, at);
+  assert.equal(done.status, 'completed');
+  assert.equal(done.completedAt, at);
+  const undone = toggleComplete(done, '2026-12-06T13:00:00.000Z');
+  assert.equal(undone.status, 'pending');
+  assert.equal(undone.completedAt, null);
+});
