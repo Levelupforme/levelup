@@ -7,6 +7,7 @@ import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { ScheduleCategory, schedulesForDay } from '@/src/domain/schedule';
 import { todayProgress } from '@/src/domain/progress';
+import { useProgress } from '@/src/state/ProgressContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
 
@@ -27,6 +28,14 @@ function localDayISO(d = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+function dayKeyFromInstant(iso: string): string {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function greetingByHour() {
   const hour = new Date().getHours();
   if (hour < 12) return '좋은 아침';
@@ -41,6 +50,7 @@ function todayLabel(d = new Date()) {
 export default function HomeScreen() {
   const [selectedChip, setSelectedChip] = useState<ChipValue>('all');
   const { items, toggle, ready } = useSchedule();
+  const { applyCheckin } = useProgress();
   const todayISO = localDayISO();
   const todayItems = useMemo(() => schedulesForDay(items, todayISO), [items, todayISO]);
   const filteredItems = useMemo(
@@ -48,6 +58,14 @@ export default function HomeScreen() {
     [selectedChip, todayItems],
   );
   const progress = useMemo(() => todayProgress(items, todayISO), [items, todayISO]);
+
+  const onToggle = async (id: string) => {
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    const becomingCompleted = item.status !== 'completed';
+    await toggle(id);
+    await applyCheckin(id, dayKeyFromInstant(item.startsAt), becomingCompleted);
+  };
 
   return (
     <ScreenBackdrop>
@@ -98,7 +116,7 @@ export default function HomeScreen() {
         ) : (
           <View style={styles.list}>
             {filteredItems.map((item) => (
-              <ScheduleRow item={item} key={item.id} onToggle={toggle} />
+              <ScheduleRow item={item} key={item.id} onToggle={onToggle} />
             ))}
           </View>
         )}

@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 
+import { ProgressProvider } from '@/src/state/ProgressContext';
 import { ScheduleProvider } from '@/src/state/ScheduleContext';
 
 export {
@@ -45,12 +46,14 @@ export default function RootLayout() {
 function RootLayoutNav() {
   return (
     <ScheduleProvider>
-      <ThemeProvider value={DefaultTheme}>
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="add" options={{ presentation: 'modal', title: '일정 추가' }} />
-        </Stack>
-      </ThemeProvider>
+      <ProgressProvider>
+        <ThemeProvider value={DefaultTheme}>
+          <Stack>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="add" options={{ presentation: 'modal', title: '일정 추가' }} />
+          </Stack>
+        </ThemeProvider>
+      </ProgressProvider>
     </ScheduleProvider>
   );
 }

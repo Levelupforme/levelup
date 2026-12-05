@@ -5,6 +5,7 @@ import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { Timeline } from '@/src/components/Timeline';
 import { WeekStrip } from '@/src/components/WeekStrip';
 import { schedulesForDay } from '@/src/domain/schedule';
+import { useProgress } from '@/src/state/ProgressContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
 
@@ -24,6 +25,14 @@ function dateFromDayISO(dayISO: string) {
 }
 
 function localDayISO(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function dayKeyFromInstant(iso: string): string {
+  const d = new Date(iso);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -56,11 +65,20 @@ function buildMonthCells(dayISO: string) {
 
 export default function CalendarScreen() {
   const { dayISO, items, setDayISO, toggle } = useSchedule();
+  const { applyCheckin } = useProgress();
   const [mode, setMode] = useState<ViewMode>('day');
   const dayItems = useMemo(() => schedulesForDay(items, dayISO), [items, dayISO]);
   const itemDays = useMemo(() => new Set(items.map((item) => localDayISO(new Date(item.startsAt)))), [items]);
   const monthCells = useMemo(() => buildMonthCells(dayISO), [dayISO]);
   const today = localDayISO(new Date());
+
+  const onToggle = async (id: string) => {
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    const becomingCompleted = item.status !== 'completed';
+    await toggle(id);
+    await applyCheckin(id, dayKeyFromInstant(item.startsAt), becomingCompleted);
+  };
 
   return (
     <ScreenBackdrop>
@@ -119,7 +137,7 @@ export default function CalendarScreen() {
             })}
           </View>
         ) : (
-          <Timeline dayISO={dayISO} items={dayItems} onToggle={toggle} showNowLine={dayISO === today} />
+          <Timeline dayISO={dayISO} items={dayItems} onToggle={onToggle} showNowLine={dayISO === today} />
         )}
       </ScrollView>
     </ScreenBackdrop>
