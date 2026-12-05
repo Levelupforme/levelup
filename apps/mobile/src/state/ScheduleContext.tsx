@@ -1,10 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { CreateScheduleInput, ScheduleItem, createScheduleItem, toggleComplete } from '../domain/schedule';
 import { todayProgress } from '../domain/progress';
 import { createAsyncScheduleRepository } from '../storage/scheduleStore';
-
-const SEED_FLAG = 'levelup.seeded.v1';
 
 type ScheduleContextValue = {
   items: ScheduleItem[];
@@ -69,7 +66,6 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
         if (loaded.length === 0) {
           const samples = sampleDayItems(localDayISO());
           await repo.save(samples);
-          await AsyncStorage.setItem(SEED_FLAG, '1');
           setItems(samples);
         } else {
           setItems(loaded);
