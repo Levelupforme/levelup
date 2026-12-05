@@ -33,7 +33,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --experimental-strip-types --test src/domain/**/*.test.ts"
+    "test": "node --experimental-strip-types --test src/domain/**/*.test.ts src/storage/**/*.test.ts"
   },
   "private": true
 }
