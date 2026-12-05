@@ -60,11 +60,9 @@ export default function HomeScreen() {
   const progress = useMemo(() => todayProgress(items, todayISO), [items, todayISO]);
 
   const onToggle = async (id: string) => {
-    const item = items.find((entry) => entry.id === id);
-    if (!item) return;
-    const becomingCompleted = item.status !== 'completed';
-    await toggle(id);
-    await applyCheckin(id, dayKeyFromInstant(item.startsAt), becomingCompleted);
+    const updated = await toggle(id);
+    if (!updated) return;
+    await applyCheckin(id, dayKeyFromInstant(updated.startsAt), updated.status === 'completed');
   };
 
   return (

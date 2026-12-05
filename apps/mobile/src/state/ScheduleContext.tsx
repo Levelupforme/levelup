@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CreateScheduleInput, ScheduleItem, createScheduleItem, toggleComplete } from '../domain/schedule';
 import { todayProgress } from '../domain/progress';
 import { createAsyncScheduleRepository } from '../storage/scheduleStore';
@@ -8,7 +8,7 @@ type ScheduleContextValue = {
   dayISO: string;
   setDayISO: (day: string) => void;
   add: (input: CreateScheduleInput) => Promise<void>;
-  toggle: (id: string) => Promise<void>;
+  toggle: (id: string) => Promise<ScheduleItem | undefined>;
   progress: ReturnType<typeof todayProgress>;
   ready: boolean;
 };
@@ -58,6 +58,7 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ScheduleItem[]>([]);
   const [dayISO, setDayISO] = useState(localDayISO);
   const [ready, setReady] = useState(false);
+  const saveChain = useRef<Promise<void | undefined>>(Promise.resolve());
 
   useEffect(() => {
     (async () => {
@@ -86,7 +87,9 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
         return updated;
       });
     });
-    await repo.save(next);
+    saveChain.current = saveChain.current.then(() => repo.save(next)).catch(() => undefined);
+    await saveChain.current;
+    return next;
   }, []);
 
   const add = useCallback(
@@ -99,7 +102,8 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(
     async (id: string) => {
-      await persistFrom((prev) => prev.map((item) => (item.id === id ? toggleComplete(item) : item)));
+      const next = await persistFrom((prev) => prev.map((item) => (item.id === id ? toggleComplete(item) : item)));
+      return next.find((item) => item.id === id);
     },
     [persistFrom],
   );

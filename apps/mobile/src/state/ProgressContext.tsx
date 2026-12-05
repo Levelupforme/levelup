@@ -48,6 +48,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ProgressProfile>(createEmptyProfile);
   const [ready, setReady] = useState(false);
   const didBootSettle = useRef(false);
+  const saveChain = useRef<Promise<void | undefined>>(Promise.resolve());
 
   useEffect(() => {
     (async () => {
@@ -69,7 +70,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         return updated;
       });
     });
-    await repo.save(next);
+    saveChain.current = saveChain.current.then(() => repo.save(next)).catch(() => undefined);
+    await saveChain.current;
   }, []);
 
   const settleIfNeeded = useCallback(
