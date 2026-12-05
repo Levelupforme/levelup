@@ -21,6 +21,12 @@ type ProgressContextValue = {
   condition: CharacterCondition;
   applyCheckin: (scheduleId: string, dayISO: string, completed: boolean) => Promise<void>;
   settleIfNeeded: (dayISO: string, rate: number, opts?: { skip?: boolean }) => Promise<void>;
+  applyReward: (delta: {
+    xp?: number;
+    points?: number;
+    bond?: number;
+    reaction?: string;
+  }) => Promise<boolean>;
 };
 
 const ProgressContext = createContext<ProgressContextValue | null>(null);
@@ -152,6 +158,27 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     [persistFrom],
   );
 
+  const applyReward = useCallback(
+    async (delta: { xp?: number; points?: number; bond?: number; reaction?: string }) => {
+      if (!readyRef.current) return false;
+      let applied = false;
+      await persistFrom((current) => {
+        const pointsDelta = delta.points ?? 0;
+        if (pointsDelta < 0 && current.points + pointsDelta < 0) return current;
+        applied = true;
+        const prevLevel = levelFromXp(current.xp);
+        const xp = applyXp(current.xp, delta.xp ?? 0);
+        const points = Math.max(0, current.points + pointsDelta);
+        const bond = applyBond(current.bond, delta.bond ?? 0);
+        let lastReaction = delta.reaction !== undefined ? delta.reaction : current.lastReaction;
+        if (levelFromXp(xp) > prevLevel) lastReaction = reactionFor('levelup');
+        return { ...current, xp, points, bond, lastReaction };
+      });
+      return applied;
+    },
+    [persistFrom],
+  );
+
   // Boot: settle each unsettled day from the day after lastSettled through yesterday.
   // didBootSettle runs this once per mount so profile updates cannot re-enter the walk.
   useEffect(() => {
@@ -189,8 +216,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const xpProgress = xpToNextLevel(profile.xp);
 
   const value = useMemo(
-    () => ({ profile, ready, level, xpProgress, condition, applyCheckin, settleIfNeeded }),
-    [profile, ready, level, xpProgress, condition, applyCheckin, settleIfNeeded],
+    () => ({ profile, ready, level, xpProgress, condition, applyCheckin, settleIfNeeded, applyReward }),
+    [profile, ready, level, xpProgress, condition, applyCheckin, settleIfNeeded, applyReward],
   );
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;

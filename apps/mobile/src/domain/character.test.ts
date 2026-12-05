@@ -12,6 +12,9 @@ test('conditionFromRate thresholds', () => {
 test('reactionFor returns Korean one-liners', () => {
   assert.match(reactionFor('checkin'), /./);
   assert.match(reactionFor('levelup'), /./);
+  assert.equal(reactionFor('review'), '오늘을 잘 돌아봤어요.');
+  assert.equal(reactionFor('weekly'), '한 주를 정리했네요. 멋져요!');
+  assert.equal(reactionFor('diary'), '성장 일기가 남았어요.');
 });
 
 test('applyBond floors at 0', () => {

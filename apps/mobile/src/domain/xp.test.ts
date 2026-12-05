@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  POINTS_DAILY_REVIEW,
+  POINTS_WEEKLY_CHECK,
+  XP_DAILY_REVIEW,
+  XP_DIARY,
+  XP_WEEKLY_CHECK,
   applyXp,
   isUnlocked,
   levelFromXp,
@@ -15,6 +20,14 @@ test('levelFromXp uses cumulative thresholds', () => {
   assert.equal(levelFromXp(250), 3);
   assert.equal(levelFromXp(3200), 10);
   assert.equal(levelFromXp(4000), 11);
+});
+
+test('review and diary rewards stay locked', () => {
+  assert.equal(XP_DAILY_REVIEW, 25);
+  assert.equal(POINTS_DAILY_REVIEW, 5);
+  assert.equal(XP_WEEKLY_CHECK, 40);
+  assert.equal(POINTS_WEEKLY_CHECK, 10);
+  assert.equal(XP_DIARY, 15);
 });
 
 test('applyXp never goes below 0', () => {

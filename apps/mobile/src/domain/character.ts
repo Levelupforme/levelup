@@ -14,7 +14,9 @@ export function conditionFromRate(rate: number): CharacterCondition {
   return 'glow';
 }
 
-export function reactionFor(event: 'checkin' | 'undo' | 'streak' | 'levelup'): string {
+export function reactionFor(
+  event: 'checkin' | 'undo' | 'streak' | 'levelup' | 'review' | 'weekly' | 'diary',
+): string {
   switch (event) {
     case 'checkin':
       return '잘했어! 오늘도 한 칸 올라갔어요.';
@@ -24,6 +26,12 @@ export function reactionFor(event: 'checkin' | 'undo' | 'streak' | 'levelup'): s
       return '연속 달성! 불꽃이 커졌어요.';
     case 'levelup':
       return '레벨 업! 새로운 길이 열렸어요.';
+    case 'review':
+      return '오늘을 잘 돌아봤어요.';
+    case 'weekly':
+      return '한 주를 정리했네요. 멋져요!';
+    case 'diary':
+      return '성장 일기가 남았어요.';
   }
 }
 

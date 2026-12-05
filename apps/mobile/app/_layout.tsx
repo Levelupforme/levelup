@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { ProgressProvider } from '@/src/state/ProgressContext';
+import { ReviewProvider } from '@/src/state/ReviewContext';
 import { ScheduleProvider } from '@/src/state/ScheduleContext';
 
 export {
@@ -47,12 +48,16 @@ function RootLayoutNav() {
   return (
     <ScheduleProvider>
       <ProgressProvider>
-        <ThemeProvider value={DefaultTheme}>
-          <Stack>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="add" options={{ presentation: 'modal', title: '일정 추가' }} />
-          </Stack>
-        </ThemeProvider>
+        <ReviewProvider>
+          <ThemeProvider value={DefaultTheme}>
+            <Stack>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="add" options={{ presentation: 'modal', title: '일정 추가' }} />
+              <Stack.Screen name="review" options={{ presentation: 'modal', title: '오늘 회고' }} />
+              <Stack.Screen name="diary" options={{ presentation: 'modal', title: '성장 일기' }} />
+            </Stack>
+          </ThemeProvider>
+        </ReviewProvider>
       </ProgressProvider>
     </ScheduleProvider>
   );
