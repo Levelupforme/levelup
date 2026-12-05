@@ -65,7 +65,7 @@ function buildMonthCells(dayISO: string) {
 
 export default function CalendarScreen() {
   const { dayISO, items, setDayISO, toggle } = useSchedule();
-  const { applyCheckin } = useProgress();
+  const { applyCheckin, ready: progressReady } = useProgress();
   const [mode, setMode] = useState<ViewMode>('day');
   const dayItems = useMemo(() => schedulesForDay(items, dayISO), [items, dayISO]);
   const itemDays = useMemo(() => new Set(items.map((item) => localDayISO(new Date(item.startsAt)))), [items]);
@@ -75,6 +75,7 @@ export default function CalendarScreen() {
   const onToggle = async (id: string) => {
     const updated = await toggle(id);
     if (!updated) return;
+    if (!progressReady) return;
     await applyCheckin(id, dayKeyFromInstant(updated.startsAt), updated.status === 'completed');
   };
 

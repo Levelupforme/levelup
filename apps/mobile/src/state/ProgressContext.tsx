@@ -20,7 +20,7 @@ type ProgressContextValue = {
   xpProgress: ReturnType<typeof xpToNextLevel>;
   condition: CharacterCondition;
   applyCheckin: (scheduleId: string, dayISO: string, completed: boolean) => Promise<void>;
-  settleIfNeeded: (dayISO: string, rate: number) => Promise<void>;
+  settleIfNeeded: (dayISO: string, rate: number, opts?: { skip?: boolean }) => Promise<void>;
 };
 
 const ProgressContext = createContext<ProgressContextValue | null>(null);
@@ -47,8 +47,10 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const { items, ready: scheduleReady } = useSchedule();
   const [profile, setProfile] = useState<ProgressProfile>(createEmptyProfile);
   const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
   const didBootSettle = useRef(false);
   const saveChain = useRef<Promise<void | undefined>>(Promise.resolve());
+  readyRef.current = ready;
 
   useEffect(() => {
     (async () => {
@@ -75,10 +77,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const settleIfNeeded = useCallback(
-    async (dayISO: string, rate: number) => {
+    async (dayISO: string, rate: number, opts?: { skip?: boolean }) => {
+      if (!readyRef.current) return;
       await persistFrom((current) => {
         if (current.streak.lastSettledDayISO === dayISO) return current;
-        const result = settleStreak(current.streak, dayISO, rate);
+        const result = settleStreak(current.streak, dayISO, rate, opts);
 
         let xp = current.xp;
         let bond = current.bond;
@@ -114,6 +117,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   const applyCheckin = useCallback(
     async (scheduleId: string, dayISO: string, completed: boolean) => {
+      if (!readyRef.current) return;
       await persistFrom((current) => {
         const key = awardKey(dayISO, scheduleId);
         const awarded = new Set(current.awardedCheckins);
@@ -169,8 +173,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       }
 
       while (cursor <= yesterday) {
-        const { rate } = todayProgress(scheduleItems, cursor);
-        await settleIfNeeded(cursor, rate);
+        const { rate, total } = todayProgress(scheduleItems, cursor);
+        if (total === 0) await settleIfNeeded(cursor, rate, { skip: true });
+        else await settleIfNeeded(cursor, rate);
         cursor = addDaysISO(cursor, 1);
       }
     })();

@@ -13,9 +13,21 @@ export function initialStreakState(): StreakState {
   return { current: 0, longest: 0, lastSettledDayISO: null, claimedMilestones: [] };
 }
 
-export function settleStreak(state: StreakState, dayISO: string, rate: number) {
+export function settleStreak(
+  state: StreakState,
+  dayISO: string,
+  rate: number,
+  opts?: { skip?: boolean },
+) {
   if (state.lastSettledDayISO === dayISO) {
     return { state, didIncrement: false, newMilestones: [] as number[] };
+  }
+  if (opts?.skip) {
+    return {
+      state: { ...state, lastSettledDayISO: dayISO },
+      didIncrement: false,
+      newMilestones: [] as number[],
+    };
   }
   const success = rate >= STREAK_THRESHOLD;
   const current = success ? state.current + 1 : 0;

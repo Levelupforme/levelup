@@ -51,7 +51,7 @@ function todayLabel(d = new Date()) {
 export default function HomeScreen() {
   const [selectedChip, setSelectedChip] = useState<ChipValue>('all');
   const { items, toggle, ready } = useSchedule();
-  const { applyCheckin, condition, level, profile, xpProgress } = useProgress();
+  const { applyCheckin, condition, level, profile, ready: progressReady, xpProgress } = useProgress();
   const todayISO = localDayISO();
   const todayItems = useMemo(() => schedulesForDay(items, todayISO), [items, todayISO]);
   const filteredItems = useMemo(
@@ -63,6 +63,7 @@ export default function HomeScreen() {
   const onToggle = async (id: string) => {
     const updated = await toggle(id);
     if (!updated) return;
+    if (!progressReady) return;
     await applyCheckin(id, dayKeyFromInstant(updated.startsAt), updated.status === 'completed');
   };
 
