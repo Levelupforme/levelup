@@ -196,7 +196,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const applyDemoBoost = useCallback(async () => {
     if (!readyRef.current) return;
     await persistFrom((current) => {
-      const xp = Math.max(current.xp, 1000); // Lv6 floor
+      const xp = Math.max(current.xp, 2500); // Lv9 floor (quests + friends)
       const points = Math.max(current.points, 200);
       return {
         ...current,

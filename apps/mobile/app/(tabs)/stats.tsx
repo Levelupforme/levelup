@@ -160,6 +160,18 @@ export default function StatsScreen() {
         </SoftCard>
 
         <SoftCard style={styles.card}>
+          <Text style={styles.cardTitle}>친구</Text>
+          <Text style={styles.empty}>초대 코드 · 공개 스킨/스티커 열람</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/friends')}
+            style={({ pressed }) => [styles.linkButton, pressed && styles.linkPressed]}
+          >
+            <Text style={styles.linkText}>친구 보기</Text>
+          </Pressable>
+        </SoftCard>
+
+        <SoftCard style={styles.card}>
           <Text style={styles.cardTitle}>스트릭</Text>
           <View style={styles.streakRow}>
             <View style={styles.streakCell}>

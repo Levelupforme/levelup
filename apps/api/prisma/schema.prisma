@@ -15,10 +15,14 @@ model User {
   progressJson       Json?
   reviewsJson        Json?
   questsJson         Json?
+  friendsJson        Json?
+  publicProfileJson  Json?
+  friendCode         String?   @unique
   schedulesUpdatedAt DateTime?
   progressUpdatedAt  DateTime?
   reviewsUpdatedAt   DateTime?
   questsUpdatedAt    DateTime?
+  friendsUpdatedAt   DateTime?
   googleRefreshToken String?
   googleCalendarId   String?
 }

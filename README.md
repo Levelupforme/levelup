@@ -2,23 +2,24 @@
 
 플래너 나키우기 앱 (Expo 모바일 + Node API).
 
-## Phase 5 (현재)
+## Phase 6 (현재)
 
-퀘스트 개설/참가/정산 + GPS 체류 인증. 포인트 개설비 50 + 기본 스테이크 30. Lv4 참가 / Lv6 개설.
+규칙 기반 Assistant(조회·요약·빈 시간 제안 → 확인 후 일정 추가) + 친구 초대 코드/공개 프로필.
 
 ### API
 
 ```bash
 cd apps/api
-cp .env.example .env   # DATABASE_URL, JWT_SECRET 설정 (실비밀은 git에 넣지 말 것)
+cp .env.example .env   # DATABASE_URL, JWT_SECRET (실비밀은 git에 넣지 말 것)
 docker compose up -d   # 저장소 루트에서 Postgres :5433
 npx prisma migrate dev
 npm run dev            # http://localhost:8787
 ```
 
-- 헬스: `GET /health` → `{ "ok": true }`
-- 동기화: `GET/PUT /v1/quests` (schedules/progress/reviews와 동일 LWW)
-- GPS: `POST /v1/gps/dwell` `{ samples, place }` → `{ ok, satisfied }`
+- `GET/PUT /v1/friends` — 친구 목록 문서 sync
+- `PUT /v1/public/me` — 내 공개 프로필 게시 (auth)
+- `GET /v1/public/:code` — 공개 프로필 조회 (no auth)
+- `POST /v1/gps/dwell`, `GET/PUT /v1/quests` 등 Phase 4–5 유지
 
 ### Mobile
 
@@ -29,7 +30,8 @@ npm install
 npm start
 ```
 
-통계 탭 → 퀘스트. 일정 완료 시 제목이 퀘스트 힌트와 맞으면 주간 인증이 올라갑니다. 장소형은 상세 화면에서 체류 시뮬 인증 가능.
+- Assistant 탭: 오늘/주 일정, 회고 요약, 빈 시간, `저녁 7시에 운동 넣어줘` → 확인 후 추가
+- 통계 → 퀘스트 / 친구. 레벨이 낮으면 체험용 Lv9 부스트 버튼 사용
 
 ### 테스트
 
@@ -41,4 +43,4 @@ cd apps/mobile && npm test
 ## Docs
 
 - 스펙: [`docs/superpowers/specs/2026-12-06-levelup-planner-design.md`](docs/superpowers/specs/2026-12-06-levelup-planner-design.md)
-- Phase 5 플랜: [`docs/superpowers/plans/2026-12-06-phase5-quests-gps.md`](docs/superpowers/plans/2026-12-06-phase5-quests-gps.md)
+- Phase 6 플랜: [`docs/superpowers/plans/2026-12-06-phase6-assistant-friends.md`](docs/superpowers/plans/2026-12-06-phase6-assistant-friends.md)

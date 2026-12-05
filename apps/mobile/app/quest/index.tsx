@@ -57,7 +57,7 @@ export default function QuestListScreen() {
             onPress={() => void applyDemoBoost()}
             style={({ pressed }) => [styles.demoBtn, pressed && styles.pressed]}
           >
-            <Text style={styles.demoText}>체험용으로 Lv6·포인트 채우기</Text>
+            <Text style={styles.demoText}>체험용으로 Lv9·포인트 채우기</Text>
           </Pressable>
         )}
 

@@ -7,6 +7,7 @@ test('sync meta keys are the AsyncStorage stamps', () => {
   assert.equal(syncMetaKey('progress'), 'levelup.sync.progressUpdatedAt');
   assert.equal(syncMetaKey('reviews'), 'levelup.sync.reviewsUpdatedAt');
   assert.equal(syncMetaKey('quests'), 'levelup.sync.questsUpdatedAt');
+  assert.equal(syncMetaKey('friends'), 'levelup.sync.friendsUpdatedAt');
 });
 
 test('pull when the server stamp is newer or this device has never synced', () => {
