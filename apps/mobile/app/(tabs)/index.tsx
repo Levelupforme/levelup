@@ -1,31 +1,194 @@
-import { StyleSheet } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import EditScreenInfo from '@/components/EditScreenInfo';
-import { Text, View } from '@/components/Themed';
+import { ProgressRing } from '@/src/components/ProgressRing';
+import { ScheduleRow } from '@/src/components/ScheduleRow';
+import { SoftCard } from '@/src/components/SoftCard';
+import { ScheduleCategory, schedulesForDay } from '@/src/domain/schedule';
+import { todayProgress } from '@/src/domain/progress';
+import { useSchedule } from '@/src/state/ScheduleContext';
+import { colors, radii } from '@/src/theme/tokens';
 
-export default function TabOneScreen() {
+type ChipValue = 'all' | ScheduleCategory;
+
+const chips: { label: string; value: ChipValue }[] = [
+  { label: '전체', value: 'all' },
+  { label: 'Personal', value: 'personal' },
+  { label: 'Work', value: 'work' },
+];
+
+function localDayISO(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function greetingByHour() {
+  const hour = new Date().getHours();
+  if (hour < 12) return '좋은 아침';
+  if (hour < 18) return '좋은 오후';
+  return '좋은 저녁';
+}
+
+export default function HomeScreen() {
+  const [selectedChip, setSelectedChip] = useState<ChipValue>('all');
+  const { items, toggle, ready } = useSchedule();
+  const todayISO = localDayISO();
+  const todayItems = useMemo(() => schedulesForDay(items, todayISO), [items, todayISO]);
+  const filteredItems = useMemo(
+    () => (selectedChip === 'all' ? todayItems : todayItems.filter((item) => item.category === selectedChip)),
+    [selectedChip, todayItems],
+  );
+  const progress = useMemo(() => todayProgress(items, todayISO), [items, todayISO]);
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Tab One</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <EditScreenInfo path="app/(tabs)/index.tsx" />
-    </View>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Text style={styles.eyebrow}>오늘의 레벨업</Text>
+          <Text style={styles.greeting}>
+            {greetingByHour()}, 친구
+          </Text>
+          <Text style={styles.subtitle}>작은 일정부터 차근차근 완료해 볼까요?</Text>
+        </View>
+
+        <View style={styles.chips}>
+          {chips.map((chip) => {
+            const active = selectedChip === chip.value;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                key={chip.value}
+                onPress={() => setSelectedChip(chip.value)}
+                style={[styles.chip, active && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{chip.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <SoftCard style={styles.progressCard}>
+          <View style={styles.progressCopy}>
+            <Text style={styles.sectionTitle}>진행률</Text>
+            <Text style={styles.sectionDescription}>완료한 일정을 체크하면 링이 채워져요.</Text>
+          </View>
+          <ProgressRing {...progress} size={148} />
+        </SoftCard>
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>오늘 일정</Text>
+          <Text style={styles.itemCount}>{filteredItems.length}개</Text>
+        </View>
+
+        {!ready || filteredItems.length === 0 ? (
+          <SoftCard style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>오늘의 일정을 추가해 보세요</Text>
+            <Text style={styles.emptyDescription}>아래 + 버튼으로 첫 일정을 만들 수 있어요.</Text>
+          </SoftCard>
+        ) : (
+          filteredItems.map((item) => <ScheduleRow item={item} key={item.id} onToggle={toggle} />)
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
+    backgroundColor: colors.background,
     flex: 1,
+  },
+  content: {
+    gap: 18,
+    paddingBottom: 116,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+  },
+  header: {
+    gap: 6,
+  },
+  eyebrow: {
+    color: colors.accentBlue,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  greeting: {
+    color: colors.text,
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    color: colors.textMuted,
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  chips: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  chip: {
+    backgroundColor: colors.card,
+    borderRadius: radii.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  chipActive: {
+    backgroundColor: colors.accentBlue,
+  },
+  chipText: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  chipTextActive: {
+    color: colors.card,
+  },
+  progressCard: {
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 16,
   },
-  title: {
+  progressCopy: {
+    alignSelf: 'stretch',
+    gap: 4,
+  },
+  sectionHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 2,
+  },
+  sectionTitle: {
+    color: colors.text,
     fontSize: 20,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
+  sectionDescription: {
+    color: colors.textMuted,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  itemCount: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  emptyCard: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 28,
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  emptyDescription: {
+    color: colors.textMuted,
+    fontSize: 14,
   },
 });
