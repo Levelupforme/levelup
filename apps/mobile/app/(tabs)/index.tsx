@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { CharacterCard } from '@/src/components/CharacterCard';
 import { ProgressRing } from '@/src/components/ProgressRing';
 import { ScheduleRow } from '@/src/components/ScheduleRow';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
@@ -50,7 +51,7 @@ function todayLabel(d = new Date()) {
 export default function HomeScreen() {
   const [selectedChip, setSelectedChip] = useState<ChipValue>('all');
   const { items, toggle, ready } = useSchedule();
-  const { applyCheckin } = useProgress();
+  const { applyCheckin, condition, level, profile, xpProgress } = useProgress();
   const todayISO = localDayISO();
   const todayItems = useMemo(() => schedulesForDay(items, todayISO), [items, todayISO]);
   const filteredItems = useMemo(
@@ -101,6 +102,16 @@ export default function HomeScreen() {
             );
           })}
         </View>
+
+        <CharacterCard
+          condition={condition}
+          intoLevel={xpProgress.intoLevel}
+          lastReaction={profile.lastReaction}
+          level={level}
+          need={xpProgress.need}
+          progress={xpProgress.progress}
+          streakCurrent={profile.streak.current}
+        />
 
         <SoftCard style={styles.progressCard}>
           <ProgressRing {...progress} />
