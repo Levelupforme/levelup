@@ -8,6 +8,7 @@ import {
   readGoogleConfig,
   refreshAccessToken,
 } from '../calendar/google.ts';
+import { signOAuthState, verifyOAuthState } from '../auth/jwt.ts';
 import { prisma } from '../db.ts';
 import type { AuthVars } from '../middleware/auth.ts';
 
@@ -29,6 +30,13 @@ googleCallbackRoutes.get('/callback', async (c) => {
   const state = c.req.query('state');
   if (!state) return c.json({ error: 'missing_state' }, 400);
 
+  let userId: string;
+  try {
+    userId = await verifyOAuthState(state);
+  } catch {
+    return c.json({ error: 'invalid_state' }, 400);
+  }
+
   const exchanged = await exchangeCodeForRefreshToken(config, code);
   if (!exchanged.ok) {
     const status = exchanged.error === 'missing_refresh_token' ? 400 : 502;
@@ -37,7 +45,7 @@ googleCallbackRoutes.get('/callback', async (c) => {
 
   try {
     await prisma.user.update({
-      where: { id: state },
+      where: { id: userId },
       data: { googleRefreshToken: exchanged.refreshToken },
     });
   } catch (err) {
@@ -50,14 +58,15 @@ googleCallbackRoutes.get('/callback', async (c) => {
 });
 
 export function registerCalendarRoutes(api: Hono<{ Variables: AuthVars }>) {
-  api.get('/calendar/google/start', (c) => {
+  api.get('/calendar/google/start', async (c) => {
     const config = readGoogleConfig();
     if (!config) return c.json({ error: 'google_not_configured' }, 501);
+    const state = await signOAuthState(c.get('userId'));
     return c.json({
       url: buildGoogleAuthUrl({
         clientId: config.clientId,
         redirectUri: config.redirectUri,
-        state: c.get('userId'),
+        state,
       }),
     });
   });

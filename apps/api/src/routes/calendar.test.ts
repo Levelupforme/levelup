@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { signUserToken } from '../auth/jwt.ts';
+import { signOAuthState, signUserToken } from '../auth/jwt.ts';
 import { createApp } from '../app.ts';
 import { prisma } from '../db.ts';
 
@@ -75,7 +75,7 @@ describe('google calendar routes', { concurrency: 1 }, () => {
     }
   });
 
-  test('GET /v1/calendar/google/start returns an auth url whose state is the user id', async () => {
+  test('GET /v1/calendar/google/start returns an auth url with signed oauth state', async () => {
     const restore = useGoogleEnv(configured);
     try {
       const token = await signUserToken('user_start');
@@ -85,7 +85,9 @@ describe('google calendar routes', { concurrency: 1 }, () => {
       const url = new URL(body.url);
       assert.equal(url.origin + url.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
       assert.equal(url.searchParams.get('client_id'), 'test-client');
-      assert.equal(url.searchParams.get('state'), 'user_start');
+      const state = url.searchParams.get('state');
+      assert.ok(state && state.split('.').length === 3);
+      assert.notEqual(state, 'user_start');
       assert.equal(url.searchParams.get('scope'), 'https://www.googleapis.com/auth/calendar.readonly');
       assert.equal(body.url.includes('test-secret'), false);
     } finally {
@@ -128,7 +130,8 @@ describe('google calendar routes', { concurrency: 1 }, () => {
     const previous = globalThis.fetch;
     globalThis.fetch = async () => new Response('no', { status: 400 });
     try {
-      const res = await request('/v1/calendar/google/callback?code=abc&state=user_missing', {
+      const state = await signOAuthState('user_missing');
+      const res = await request(`/v1/calendar/google/callback?code=abc&state=${encodeURIComponent(state)}`, {
         accept: 'application/json',
       });
       assert.equal(res.status, 502);
@@ -146,7 +149,8 @@ describe('google calendar routes', { concurrency: 1 }, () => {
     globalThis.fetch = async () => Response.json({ refresh_token: 'refresh-from-google', access_token: 'access' });
     try {
       await withUser(async ({ userId }) => {
-        const json = await request(`/v1/calendar/google/callback?code=abc&state=${userId}`, {
+        const state = await signOAuthState(userId);
+        const json = await request(`/v1/calendar/google/callback?code=abc&state=${encodeURIComponent(state)}`, {
           accept: 'application/json',
         });
         assert.equal(json.status, 200);
@@ -154,7 +158,7 @@ describe('google calendar routes', { concurrency: 1 }, () => {
         const stored = await prisma.user.findUnique({ where: { id: userId }, select: { googleRefreshToken: true } });
         assert.equal(stored?.googleRefreshToken, 'refresh-from-google');
 
-        const redirect = await request(`/v1/calendar/google/callback?code=abc&state=${userId}`);
+        const redirect = await request(`/v1/calendar/google/callback?code=abc&state=${encodeURIComponent(state)}`);
         assert.equal(redirect.status, 302);
         assert.equal(redirect.headers.get('location'), 'levelup://google-calendar?linked=1');
       });
@@ -170,7 +174,8 @@ describe('google calendar routes', { concurrency: 1 }, () => {
     const previous = globalThis.fetch;
     globalThis.fetch = async () => Response.json({ refresh_token: 'refresh-from-google' });
     try {
-      const res = await request('/v1/calendar/google/callback?code=abc&state=missing-user', {
+      const state = await signOAuthState('missing-user');
+      const res = await request(`/v1/calendar/google/callback?code=abc&state=${encodeURIComponent(state)}`, {
         accept: 'application/json',
       });
       assert.equal(res.status, 404);
