@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  BOND_WEEKLY_CHECK,
   POINTS_DAILY_REVIEW,
   POINTS_WEEKLY_CHECK,
   XP_DAILY_REVIEW,
@@ -27,6 +28,7 @@ test('review and diary rewards stay locked', () => {
   assert.equal(POINTS_DAILY_REVIEW, 5);
   assert.equal(XP_WEEKLY_CHECK, 40);
   assert.equal(POINTS_WEEKLY_CHECK, 10);
+  assert.equal(BOND_WEEKLY_CHECK, 3);
   assert.equal(XP_DIARY, 15);
 });
 

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +10,7 @@ import { SoftCard } from '@/src/components/SoftCard';
 import { ScheduleCategory, schedulesForDay } from '@/src/domain/schedule';
 import { todayProgress } from '@/src/domain/progress';
 import { useProgress } from '@/src/state/ProgressContext';
+import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
 
@@ -52,6 +54,7 @@ export default function HomeScreen() {
   const [selectedChip, setSelectedChip] = useState<ChipValue>('all');
   const { items, toggle, ready } = useSchedule();
   const { applyCheckin, condition, level, profile, ready: progressReady, xpProgress } = useProgress();
+  const { diaryEligibleToday } = useReview();
   const todayISO = localDayISO();
   const todayItems = useMemo(() => schedulesForDay(items, todayISO), [items, todayISO]);
   const filteredItems = useMemo(
@@ -113,6 +116,25 @@ export default function HomeScreen() {
           progress={xpProgress.progress}
           streakCurrent={profile.streak.current}
         />
+
+        <View style={styles.ctaRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/review')}
+            style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+          >
+            <Text style={styles.ctaLabel}>오늘 회고</Text>
+          </Pressable>
+          {diaryEligibleToday ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/diary')}
+              style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+            >
+              <Text style={styles.ctaLabel}>성장 일기</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
         <SoftCard style={styles.progressCard}>
           <ProgressRing {...progress} />
@@ -216,6 +238,26 @@ const styles = StyleSheet.create({
   },
   chipTextActive: {
     color: colors.card,
+  },
+  ctaRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  cta: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radii.card,
+    flex: 1,
+    paddingVertical: 16,
+    ...shadows.soft,
+  },
+  ctaPressed: {
+    opacity: 0.72,
+  },
+  ctaLabel: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '800',
   },
   progressCard: {
     paddingHorizontal: 18,

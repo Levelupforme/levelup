@@ -4,6 +4,7 @@ export const XP_DAILY_REVIEW = 25;
 export const POINTS_DAILY_REVIEW = 5;
 export const XP_WEEKLY_CHECK = 40;
 export const POINTS_WEEKLY_CHECK = 10;
+export const BOND_WEEKLY_CHECK = 3;
 export const XP_DIARY = 15;
 export const XP_MILESTONES: Record<number, number> = {
   3: 15,

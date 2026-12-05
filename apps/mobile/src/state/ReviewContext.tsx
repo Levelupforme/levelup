@@ -5,6 +5,7 @@ import { canWriteDiary, createDiaryEntry, type GrowthDiaryEntry } from '../domai
 import { computeDayMetrics, createDailyReview, type DayMetrics } from '../domain/review';
 import { isSunday, summarizeWeek, weekRangeContaining, weekStartMondayISO } from '../domain/weeklyCheck';
 import {
+  BOND_WEEKLY_CHECK,
   POINTS_DAILY_REVIEW,
   POINTS_WEEKLY_CHECK,
   XP_DAILY_REVIEW,
@@ -162,6 +163,7 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
         const rewarded = await applyReward({
           xp: XP_WEEKLY_CHECK,
           points: POINTS_WEEKLY_CHECK,
+          bond: BOND_WEEKLY_CHECK,
           reaction: reactionFor('weekly'),
         });
         if (!rewarded) return { ok: false, reason: 'not-ready' };
