@@ -19,6 +19,8 @@ import {
   ensureDiaryWeek,
   type ReviewState,
 } from '../storage/reviewStore';
+import { registerSyncApplier } from '../api/syncApply';
+import { scheduleSyncDebounced } from '../api/syncBus';
 import { useProgress } from './ProgressContext';
 import { useSchedule } from './ScheduleContext';
 
@@ -77,9 +79,22 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       });
     });
     stateRef.current = next;
-    saveChain.current = saveChain.current.then(() => repo.save(next)).catch(() => undefined);
+    let saved = true;
+    saveChain.current = saveChain.current.then(() => repo.save(next)).catch(() => {
+      saved = false;
+    });
     await saveChain.current;
+    if (saved) scheduleSyncDebounced();
     return next;
+  }, []);
+
+  useEffect(() => {
+    return registerSyncApplier('reviews', (data) => {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+      const next = data as ReviewState;
+      stateRef.current = next;
+      setState(next);
+    });
   }, []);
 
   useEffect(() => {

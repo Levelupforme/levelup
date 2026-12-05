@@ -7,6 +7,7 @@ import 'react-native-reanimated';
 import { ProgressProvider } from '@/src/state/ProgressContext';
 import { ReviewProvider } from '@/src/state/ReviewContext';
 import { ScheduleProvider } from '@/src/state/ScheduleContext';
+import { SyncBootstrap } from '@/src/state/SyncBootstrap';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -49,6 +50,7 @@ function RootLayoutNav() {
     <ScheduleProvider>
       <ProgressProvider>
         <ReviewProvider>
+          <SyncBootstrap />
           <ThemeProvider value={DefaultTheme}>
             <Stack>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

@@ -10,6 +10,8 @@ import {
 import { todayProgress } from '../domain/progress';
 import { settleStreak } from '../domain/streak';
 import { applyXp, levelFromXp, XP_CHECKIN, XP_DAY_STREAK, XP_MILESTONES, xpToNextLevel } from '../domain/xp';
+import { registerSyncApplier } from '../api/syncApply';
+import { scheduleSyncDebounced } from '../api/syncBus';
 import { createAsyncProgressRepository, createEmptyProfile, type ProgressProfile } from '../storage/progressStore';
 import { useSchedule } from './ScheduleContext';
 
@@ -59,6 +61,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   readyRef.current = ready;
 
   useEffect(() => {
+    return registerSyncApplier('progress', (data) => {
+      if (data && typeof data === 'object' && !Array.isArray(data)) setProfile(data as ProgressProfile);
+    });
+  }, []);
+
+  useEffect(() => {
     (async () => {
       try {
         setProfile(await repo.load());
@@ -78,8 +86,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         return updated;
       });
     });
-    saveChain.current = saveChain.current.then(() => repo.save(next)).catch(() => undefined);
+    let saved = true;
+    saveChain.current = saveChain.current.then(() => repo.save(next)).catch(() => {
+      saved = false;
+    });
     await saveChain.current;
+    if (saved) scheduleSyncDebounced();
   }, []);
 
   const settleIfNeeded = useCallback(

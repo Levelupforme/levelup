@@ -1,4 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { registerSyncApplier } from '../api/syncApply';
+import { scheduleSyncDebounced } from '../api/syncBus';
 import { CreateScheduleInput, ScheduleItem, createScheduleItem, toggleComplete } from '../domain/schedule';
 import { todayProgress } from '../domain/progress';
 import { createAsyncScheduleRepository } from '../storage/scheduleStore';
@@ -61,6 +63,12 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
   const saveChain = useRef<Promise<void | undefined>>(Promise.resolve());
 
   useEffect(() => {
+    return registerSyncApplier('schedules', (data) => {
+      if (Array.isArray(data)) setItems(data as ScheduleItem[]);
+    });
+  }, []);
+
+  useEffect(() => {
     (async () => {
       try {
         const loaded = await repo.load();
@@ -87,8 +95,12 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
         return updated;
       });
     });
-    saveChain.current = saveChain.current.then(() => repo.save(next)).catch(() => undefined);
+    let saved = true;
+    saveChain.current = saveChain.current.then(() => repo.save(next)).catch(() => {
+      saved = false;
+    });
     await saveChain.current;
+    if (saved) scheduleSyncDebounced();
     return next;
   }, []);
 
