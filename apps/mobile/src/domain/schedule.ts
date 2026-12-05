@@ -1,0 +1,58 @@
+export type ScheduleKind = 'event' | 'task';
+export type ScheduleCategory = 'personal' | 'work';
+export type ScheduleStatus = 'pending' | 'in_progress' | 'completed' | 'partial' | 'missed' | 'skipped';
+
+export type ScheduleItem = {
+  id: string;
+  title: string;
+  kind: ScheduleKind;
+  category: ScheduleCategory;
+  startsAt: string;
+  endsAt: string;
+  status: ScheduleStatus;
+};
+
+export type CreateScheduleInput = {
+  title: string;
+  kind: ScheduleKind;
+  category: ScheduleCategory;
+  startsAt: string;
+  endsAt: string;
+};
+
+function newId(): string {
+  return `sch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function dayKeyFromInstant(iso: string): string {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function createScheduleItem(input: CreateScheduleInput): ScheduleItem {
+  return {
+    id: newId(),
+    title: input.title.trim(),
+    kind: input.kind,
+    category: input.category,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    status: 'pending',
+  };
+}
+
+export function schedulesForDay(items: ScheduleItem[], dayISO: string): ScheduleItem[] {
+  return items
+    .filter((item) => dayKeyFromInstant(item.startsAt) === dayISO)
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+}
+
+export function toggleComplete(item: ScheduleItem): ScheduleItem {
+  return {
+    ...item,
+    status: item.status === 'completed' ? 'pending' : 'completed',
+  };
+}
