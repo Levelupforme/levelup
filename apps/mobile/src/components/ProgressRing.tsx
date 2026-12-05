@@ -11,6 +11,10 @@ type ProgressRingProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+const TICK_COUNT = 60;
+const TICK_WIDTH = 8;
+const TICK_HEIGHT = 12;
+
 function percentage(rate: number) {
   return `${Math.round(Math.max(0, Math.min(1, rate)) * 100)}%`;
 }
@@ -30,7 +34,7 @@ export function ProgressRing({
     height: size,
     borderRadius: size / 2,
   };
-  const markerOffset = size / 2 - 7;
+  const radius = size / 2 - TICK_HEIGHT / 2;
 
   return (
     <View
@@ -40,14 +44,24 @@ export function ProgressRing({
       accessibilityLabel={`오늘 일정 진행률 ${percentage(clampedRate)}`}
     >
       <View style={[styles.ring, ringSize]}>
-        <View
-          style={[
-            styles.marker,
-            {
-              transform: [{ rotate: `${clampedRate * 360}deg` }, { translateY: -markerOffset }],
-            },
-          ]}
-        />
+        <View pointerEvents="none" style={styles.ticks}>
+          {Array.from({ length: TICK_COUNT }, (_, index) => {
+            const filled = (index + 0.5) / TICK_COUNT <= clampedRate;
+            const angle = (index / TICK_COUNT) * 360;
+            return (
+              <View
+                key={index}
+                style={[
+                  styles.tick,
+                  {
+                    backgroundColor: filled ? colors.completed : colors.remaining,
+                    transform: [{ rotate: `${angle}deg` }, { translateY: -radius }],
+                  },
+                ]}
+              />
+            );
+          })}
+        </View>
         <Text style={styles.rate}>{percentage(clampedRate)}</Text>
         <Text style={styles.total}>오늘 일정 {total}개</Text>
       </View>
@@ -69,18 +83,18 @@ const styles = StyleSheet.create({
   ring: {
     alignItems: 'center',
     backgroundColor: colors.card,
-    borderColor: colors.remaining,
-    borderWidth: 12,
     justifyContent: 'center',
   },
-  marker: {
-    backgroundColor: colors.completed,
-    borderColor: colors.card,
+  ticks: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tick: {
     borderRadius: radii.pill,
-    borderWidth: 2,
-    height: 14,
+    height: TICK_HEIGHT,
     position: 'absolute',
-    width: 14,
+    width: TICK_WIDTH,
   },
   rate: {
     color: colors.text,

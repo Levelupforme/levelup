@@ -64,33 +64,50 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const loaded = await repo.load();
-      const alreadySeeded = await AsyncStorage.getItem(SEED_FLAG);
-      if (loaded.length === 0 && !alreadySeeded) {
-        const samples = sampleDayItems(localDayISO());
-        await repo.save(samples);
-        await AsyncStorage.setItem(SEED_FLAG, '1');
-        setItems(samples);
-      } else {
-        setItems(loaded);
+      try {
+        const loaded = await repo.load();
+        const alreadySeeded = await AsyncStorage.getItem(SEED_FLAG);
+        if (loaded.length === 0 && !alreadySeeded) {
+          const samples = sampleDayItems(localDayISO());
+          await repo.save(samples);
+          await AsyncStorage.setItem(SEED_FLAG, '1');
+          setItems(samples);
+        } else {
+          setItems(loaded);
+        }
+      } catch {
+        setItems([]);
+      } finally {
+        setReady(true);
       }
-      setReady(true);
     })();
   }, []);
 
-  const persist = useCallback(async (next: ScheduleItem[]) => {
-    setItems(next);
+  const persistFrom = useCallback(async (updater: (prev: ScheduleItem[]) => ScheduleItem[]) => {
+    const next = await new Promise<ScheduleItem[]>((resolve) => {
+      setItems((prev) => {
+        const updated = updater(prev);
+        resolve(updated);
+        return updated;
+      });
+    });
     await repo.save(next);
   }, []);
 
-  const add = useCallback(async (input: CreateScheduleInput) => {
-    const item = createScheduleItem(input);
-    await persist([...items, item]);
-  }, [items, persist]);
+  const add = useCallback(
+    async (input: CreateScheduleInput) => {
+      const item = createScheduleItem(input);
+      await persistFrom((prev) => [...prev, item]);
+    },
+    [persistFrom],
+  );
 
-  const toggle = useCallback(async (id: string) => {
-    await persist(items.map((item) => (item.id === id ? toggleComplete(item) : item)));
-  }, [items, persist]);
+  const toggle = useCallback(
+    async (id: string) => {
+      await persistFrom((prev) => prev.map((item) => (item.id === id ? toggleComplete(item) : item)));
+    },
+    [persistFrom],
+  );
 
   const progress = useMemo(() => todayProgress(items, dayISO), [items, dayISO]);
   const value = useMemo(

@@ -1,9 +1,10 @@
-import { Link, Tabs } from 'expo-router';
+import { Link, Tabs, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import { ColorValue, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
 
 type SymbolName = ComponentProps<typeof SymbolView>['name'];
@@ -12,8 +13,18 @@ function TabIcon({ color, name }: { color: ColorValue; name: SymbolName }) {
   return <SymbolView name={name} tintColor={color} size={24} />;
 }
 
+function localDayISO(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  const { dayISO } = useSchedule();
+  const addDay = pathname.includes('calendar') ? dayISO : localDayISO();
 
   return (
     <View style={styles.shell}>
@@ -64,7 +75,7 @@ export default function TabLayout() {
         />
       </Tabs>
 
-      <Link href="/add" asChild>
+      <Link href={`/add?day=${addDay}`} asChild>
         <Pressable
           accessibilityLabel="일정 추가"
           accessibilityRole="button"

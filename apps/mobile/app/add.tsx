@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -39,17 +39,35 @@ function dateForTime(dayISO: string, value: string) {
   return new Date(year, month - 1, day, hour, minute);
 }
 
+function localDayISO(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function isDayISO(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
 export default function AddScheduleScreen() {
-  const { add, dayISO } = useSchedule();
+  const { add } = useSchedule();
+  const params = useLocalSearchParams<{ day?: string | string[] }>();
+  const dayParam = Array.isArray(params.day) ? params.day[0] : params.day;
+  const targetDay = isDayISO(dayParam) ? dayParam : localDayISO();
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<ScheduleKind>('event');
   const [category, setCategory] = useState<ScheduleCategory>('personal');
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
   const [error, setError] = useState('');
-  const canSave = useMemo(() => title.trim().length > 0, [title]);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const canSave = useMemo(() => title.trim().length > 0 && !saving, [title, saving]);
 
   async function handleSave() {
+    if (savingRef.current) return;
+
     const trimmedTitle = title.trim();
     const startMinutes = minutesFromTime(start);
     const endMinutes = minutesFromTime(end);
@@ -70,14 +88,22 @@ export default function AddScheduleScreen() {
     }
 
     setError('');
-    await add({
-      title: trimmedTitle,
-      kind,
-      category,
-      startsAt: dateForTime(dayISO, start).toISOString(),
-      endsAt: dateForTime(dayISO, end).toISOString(),
-    });
-    router.back();
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await add({
+        title: trimmedTitle,
+        kind,
+        category,
+        startsAt: dateForTime(targetDay, start).toISOString(),
+        endsAt: dateForTime(targetDay, end).toISOString(),
+      });
+      router.back();
+    } catch {
+      savingRef.current = false;
+      setSaving(false);
+      setError('저장에 실패했어요. 다시 시도해 주세요.');
+    }
   }
 
   return (
@@ -88,7 +114,7 @@ export default function AddScheduleScreen() {
           <View style={styles.header}>
             <Text style={styles.eyebrow}>새 일정</Text>
             <Text style={styles.title}>오늘을 채울 일정을 추가해요</Text>
-            <Text style={styles.subtitle}>선택된 날짜: {dayISO}</Text>
+            <Text style={styles.subtitle}>선택된 날짜: {targetDay}</Text>
           </View>
 
           <View style={styles.formCard}>
@@ -178,7 +204,7 @@ export default function AddScheduleScreen() {
               accessibilityRole="button"
               disabled={!canSave}
               onPress={handleSave}
-              style={({ pressed }) => [styles.saveButton, (!canSave || pressed) && styles.saveButtonMuted]}
+              style={({ pressed }) => [styles.saveButton, (!canSave || pressed || saving) && styles.saveButtonMuted]}
             >
               <Text style={styles.saveText}>저장</Text>
             </Pressable>

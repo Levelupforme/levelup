@@ -8,6 +8,16 @@ export type ScheduleRepository = {
   save: (items: ScheduleItem[]) => Promise<void>;
 };
 
+export function parseStoredSchedules(raw: string | null): ScheduleItem[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as ScheduleItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function createMemoryScheduleRepository(seed: ScheduleItem[] = []): ScheduleRepository {
   let items = [...seed];
 
@@ -25,8 +35,7 @@ export function createAsyncScheduleRepository(): ScheduleRepository {
   return {
     async load() {
       const raw = await AsyncStorage.getItem(KEY);
-      if (!raw) return [];
-      return JSON.parse(raw) as ScheduleItem[];
+      return parseStoredSchedules(raw);
     },
     async save(items) {
       await AsyncStorage.setItem(KEY, JSON.stringify(items));

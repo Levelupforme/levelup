@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createScheduleItem } from '../domain/schedule.ts';
-import { createMemoryScheduleRepository } from './scheduleStore.ts';
+import { createMemoryScheduleRepository, parseStoredSchedules } from './scheduleStore.ts';
 
 test('memory repository round-trips items', async () => {
   const repo = createMemoryScheduleRepository();
@@ -18,4 +18,18 @@ test('memory repository round-trips items', async () => {
 
   assert.equal(loaded.length, 1);
   assert.equal(loaded[0]?.title, 'Lunch');
+});
+
+test('parseStoredSchedules returns empty for missing, corrupt, or non-array JSON', () => {
+  assert.deepEqual(parseStoredSchedules(null), []);
+  assert.deepEqual(parseStoredSchedules(''), []);
+  assert.deepEqual(parseStoredSchedules('{'), []);
+  assert.deepEqual(parseStoredSchedules('{"title":"x"}'), []);
+  assert.deepEqual(parseStoredSchedules('not-json'), []);
+});
+
+test('parseStoredSchedules returns parsed arrays', () => {
+  const parsed = parseStoredSchedules('[{"title":"Gym"}]');
+  assert.equal(parsed.length, 1);
+  assert.equal((parsed[0] as { title: string }).title, 'Gym');
 });
