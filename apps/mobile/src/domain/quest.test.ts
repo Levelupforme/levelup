@@ -9,6 +9,7 @@ import {
   canCreateQuest,
   canJoinQuest,
   createQuestDraft,
+  joinQuest,
   participantSucceeded,
   recordWeekHit,
   requiredSuccessfulWeeks,
@@ -70,6 +71,24 @@ test('createQuestDraft builds an open checklist quest with owner joined', () => 
   assert.equal(q.participants.length, 1);
   assert.equal(q.participants[0].userId, 'u1');
   assert.equal(q.participants[0].stake, QUEST_DEFAULT_STAKE);
+});
+
+test('joinQuest adds a participant once and activates the quest', () => {
+  const base = createQuestDraft({
+    id: 'q1',
+    title: '운동',
+    kind: 'checklist',
+    ownerId: 'u1',
+    startDayISO: '2025-12-01',
+    endDayISO: '2025-12-14',
+    timesPerWeek: 2,
+    createdAt: '2025-12-01T00:00:00.000Z',
+  });
+  const joined = joinQuest(base, 'u2', '2025-12-02T00:00:00.000Z', 30);
+  assert.ok(joined);
+  assert.equal(joined.status, 'active');
+  assert.equal(joined.participants.length, 2);
+  assert.equal(joinQuest(joined, 'u2', '2025-12-03T00:00:00.000Z')?.participants.length, 2);
 });
 
 test('recordWeekHit increments the Monday bucket for that day', () => {

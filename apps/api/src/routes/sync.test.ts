@@ -4,7 +4,7 @@ import { signUserToken } from '../auth/jwt.ts';
 import { createApp } from '../app.ts';
 import { prisma } from '../db.ts';
 
-const resources = ['schedules', 'progress', 'reviews'] as const;
+const resources = ['schedules', 'progress', 'reviews', 'quests'] as const;
 
 type SyncBody = { data: unknown; updatedAt: string | null };
 

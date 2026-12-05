@@ -29,6 +29,8 @@ type ProgressContextValue = {
     bond?: number;
     reaction?: string;
   }) => Promise<boolean>;
+  /** One-shot demo boost so quest flows are tryable before grinding XP. */
+  applyDemoBoost: () => Promise<void>;
 };
 
 const ProgressContext = createContext<ProgressContextValue | null>(null);
@@ -191,6 +193,20 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     [persistFrom],
   );
 
+  const applyDemoBoost = useCallback(async () => {
+    if (!readyRef.current) return;
+    await persistFrom((current) => {
+      const xp = Math.max(current.xp, 1000); // Lv6 floor
+      const points = Math.max(current.points, 200);
+      return {
+        ...current,
+        xp,
+        points,
+        lastReaction: reactionFor('levelup'),
+      };
+    });
+  }, [persistFrom]);
+
   // Boot: settle each unsettled day from the day after lastSettled through yesterday.
   // didBootSettle runs this once per mount so profile updates cannot re-enter the walk.
   useEffect(() => {
@@ -228,8 +244,28 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const xpProgress = xpToNextLevel(profile.xp);
 
   const value = useMemo(
-    () => ({ profile, ready, level, xpProgress, condition, applyCheckin, settleIfNeeded, applyReward }),
-    [profile, ready, level, xpProgress, condition, applyCheckin, settleIfNeeded, applyReward],
+    () => ({
+      profile,
+      ready,
+      level,
+      xpProgress,
+      condition,
+      applyCheckin,
+      settleIfNeeded,
+      applyReward,
+      applyDemoBoost,
+    }),
+    [
+      profile,
+      ready,
+      level,
+      xpProgress,
+      condition,
+      applyCheckin,
+      settleIfNeeded,
+      applyReward,
+      applyDemoBoost,
+    ],
   );
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;

@@ -245,8 +245,8 @@ API shape (mobile):
 
 ## Done when
 
-- [ ] Domain tests cover gates, dwell, settlement
-- [ ] Quests sync round-trip on API
-- [ ] User can create/join/authenticate/settle a quest and see points move
-- [ ] Place quest can pass/fail dwell with sample data
-- [ ] Soft UI shell unchanged (notched dock intact)
+- [x] Domain tests cover gates, dwell, settlement
+- [x] Quests sync round-trip on API
+- [x] User can create/join/authenticate/settle a quest and see points move
+- [x] Place quest can pass/fail dwell with sample data
+- [x] Soft UI shell unchanged (notched dock intact)

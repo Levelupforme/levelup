@@ -18,7 +18,7 @@ function localDayISO(d = new Date()): string {
 }
 
 export default function QuestListScreen() {
-  const { level } = useProgress();
+  const { level, applyDemoBoost } = useProgress();
   const { ready, state, settleDue } = useQuest();
   const canJoin = isUnlocked(level, 'quest_join');
   const canCreate = isUnlocked(level, 'quest_create_1');
@@ -51,7 +51,15 @@ export default function QuestListScreen() {
           >
             <Text style={styles.primaryText}>새 퀘스트 개설</Text>
           </Pressable>
-        ) : null}
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void applyDemoBoost()}
+            style={({ pressed }) => [styles.demoBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.demoText}>체험용으로 Lv6·포인트 채우기</Text>
+          </Pressable>
+        )}
 
         <SoftCard style={styles.card}>
           <Text style={styles.cardTitle}>진행 중</Text>
@@ -118,6 +126,13 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   primaryText: { color: colors.card, fontSize: 16, fontWeight: '700' },
+  demoBtn: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radii.pill,
+    paddingVertical: 14,
+  },
+  demoText: { color: colors.text, fontSize: 15, fontWeight: '600' },
   card: { gap: 10 },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   empty: { color: colors.textMuted, fontSize: 14 },
