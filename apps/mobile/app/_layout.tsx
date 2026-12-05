@@ -6,6 +6,7 @@ import 'react-native-reanimated';
 
 import { NotificationBootstrap } from '@/src/state/NotificationBootstrap';
 import { ProgressProvider } from '@/src/state/ProgressContext';
+import { QuestProvider } from '@/src/state/QuestContext';
 import { ReviewProvider } from '@/src/state/ReviewContext';
 import { ScheduleProvider } from '@/src/state/ScheduleContext';
 import { SyncBootstrap } from '@/src/state/SyncBootstrap';
@@ -51,16 +52,21 @@ function RootLayoutNav() {
     <ScheduleProvider>
       <ProgressProvider>
         <ReviewProvider>
-          <SyncBootstrap />
-          <NotificationBootstrap />
-          <ThemeProvider value={DefaultTheme}>
-            <Stack>
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="add" options={{ presentation: 'modal', title: '일정 추가' }} />
-              <Stack.Screen name="review" options={{ presentation: 'modal', title: '오늘 회고' }} />
-              <Stack.Screen name="diary" options={{ presentation: 'modal', title: '성장 일기' }} />
-            </Stack>
-          </ThemeProvider>
+          <QuestProvider>
+            <SyncBootstrap />
+            <NotificationBootstrap />
+            <ThemeProvider value={DefaultTheme}>
+              <Stack>
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="add" options={{ presentation: 'modal', title: '일정 추가' }} />
+                <Stack.Screen name="review" options={{ presentation: 'modal', title: '오늘 회고' }} />
+                <Stack.Screen name="diary" options={{ presentation: 'modal', title: '성장 일기' }} />
+                <Stack.Screen name="quest/index" options={{ title: '퀘스트' }} />
+                <Stack.Screen name="quest/new" options={{ presentation: 'modal', title: '퀘스트 개설' }} />
+                <Stack.Screen name="quest/[id]" options={{ title: '퀘스트' }} />
+              </Stack>
+            </ThemeProvider>
+          </QuestProvider>
         </ReviewProvider>
       </ProgressProvider>
     </ScheduleProvider>

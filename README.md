@@ -2,7 +2,9 @@
 
 플래너 나키우기 앱 (Expo 모바일 + Node API).
 
-## Phase 4 (현재)
+## Phase 5 (현재)
+
+퀘스트 개설/참가/정산 + GPS 체류 인증. 포인트 개설비 50 + 기본 스테이크 30. Lv4 참가 / Lv6 개설.
 
 ### API
 
@@ -14,7 +16,9 @@ npx prisma migrate dev
 npm run dev            # http://localhost:8787
 ```
 
-헬스 체크: `GET /health` → `{ "ok": true }`
+- 헬스: `GET /health` → `{ "ok": true }`
+- 동기화: `GET/PUT /v1/quests` (schedules/progress/reviews와 동일 LWW)
+- GPS: `POST /v1/gps/dwell` `{ samples, place }` → `{ ok, satisfied }`
 
 ### Mobile
 
@@ -25,9 +29,7 @@ npm install
 npm start
 ```
 
-부트 시 디바이스 인증 + 일정/진행/회고 동기화. 로컬 알림은 시작 15분 전.
-
-Google 캘린더 가져오기는 API `.env`에 `GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI`가 있을 때만 동작합니다. 없으면 `501`.
+통계 탭 → 퀘스트. 일정 완료 시 제목이 퀘스트 힌트와 맞으면 주간 인증이 올라갑니다. 장소형은 상세 화면에서 체류 시뮬 인증 가능.
 
 ### 테스트
 
@@ -39,4 +41,4 @@ cd apps/mobile && npm test
 ## Docs
 
 - 스펙: [`docs/superpowers/specs/2026-12-06-levelup-planner-design.md`](docs/superpowers/specs/2026-12-06-levelup-planner-design.md)
-- Phase 4 플랜: [`docs/superpowers/plans/2026-12-06-phase4-api-calendar-notify.md`](docs/superpowers/plans/2026-12-06-phase4-api-calendar-notify.md)
+- Phase 5 플랜: [`docs/superpowers/plans/2026-12-06-phase5-quests-gps.md`](docs/superpowers/plans/2026-12-06-phase5-quests-gps.md)

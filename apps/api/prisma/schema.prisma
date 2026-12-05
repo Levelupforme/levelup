@@ -14,9 +14,11 @@ model User {
   schedulesJson      Json?
   progressJson       Json?
   reviewsJson        Json?
+  questsJson         Json?
   schedulesUpdatedAt DateTime?
   progressUpdatedAt  DateTime?
   reviewsUpdatedAt   DateTime?
+  questsUpdatedAt    DateTime?
   googleRefreshToken String?
   googleCalendarId   String?
 }

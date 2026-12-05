@@ -148,6 +148,18 @@ export default function StatsScreen() {
         </SoftCard>
 
         <SoftCard style={styles.card}>
+          <Text style={styles.cardTitle}>퀘스트</Text>
+          <Text style={styles.empty}>포인트 스테이크 도전 · GPS 장소 인증</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/quest')}
+            style={({ pressed }) => [styles.linkButton, pressed && styles.linkPressed]}
+          >
+            <Text style={styles.linkText}>퀘스트 보기</Text>
+          </Pressable>
+        </SoftCard>
+
+        <SoftCard style={styles.card}>
           <Text style={styles.cardTitle}>스트릭</Text>
           <View style={styles.streakRow}>
             <View style={styles.streakCell}>

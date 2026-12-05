@@ -1,4 +1,4 @@
-export type SyncKind = 'schedules' | 'progress' | 'reviews';
+export type SyncKind = 'schedules' | 'progress' | 'reviews' | 'quests';
 
 export type SyncAction = 'pull' | 'push' | 'skip';
 
@@ -6,6 +6,7 @@ const META_KEYS: Record<SyncKind, string> = {
   schedules: 'levelup.sync.schedulesUpdatedAt',
   progress: 'levelup.sync.progressUpdatedAt',
   reviews: 'levelup.sync.reviewsUpdatedAt',
+  quests: 'levelup.sync.questsUpdatedAt',
 };
 
 export function syncMetaKey(kind: SyncKind): string {

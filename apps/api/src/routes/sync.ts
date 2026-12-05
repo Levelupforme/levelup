@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../db.ts';
 import type { AuthVars } from '../middleware/auth.ts';
 
-const DOC_FIELDS = ['schedules', 'progress', 'reviews'] as const;
+const DOC_FIELDS = ['schedules', 'progress', 'reviews', 'quests'] as const;
 
 type DocField = (typeof DOC_FIELDS)[number];
 
@@ -12,18 +12,22 @@ const docSelect = {
   schedulesJson: true,
   progressJson: true,
   reviewsJson: true,
+  questsJson: true,
   schedulesUpdatedAt: true,
   progressUpdatedAt: true,
   reviewsUpdatedAt: true,
+  questsUpdatedAt: true,
 } as const;
 
 type DocRecord = {
   schedulesJson: Prisma.JsonValue | null;
   progressJson: Prisma.JsonValue | null;
   reviewsJson: Prisma.JsonValue | null;
+  questsJson: Prisma.JsonValue | null;
   schedulesUpdatedAt: Date | null;
   progressUpdatedAt: Date | null;
   reviewsUpdatedAt: Date | null;
+  questsUpdatedAt: Date | null;
 };
 
 type StoredDoc = {
@@ -49,6 +53,8 @@ function readDoc(user: DocRecord, field: DocField): StoredDoc {
       return { data: user.progressJson ?? null, updatedAt: user.progressUpdatedAt };
     case 'reviews':
       return { data: user.reviewsJson ?? null, updatedAt: user.reviewsUpdatedAt };
+    case 'quests':
+      return { data: user.questsJson ?? null, updatedAt: user.questsUpdatedAt };
   }
 }
 
@@ -64,6 +70,8 @@ function writeDoc(
       return { progressJson: json, progressUpdatedAt: updatedAt };
     case 'reviews':
       return { reviewsJson: json, reviewsUpdatedAt: updatedAt };
+    case 'quests':
+      return { questsJson: json, questsUpdatedAt: updatedAt };
   }
 }
 

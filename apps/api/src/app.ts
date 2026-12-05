@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { requireAuth, type AuthVars } from './middleware/auth.ts';
 import { authRoutes } from './routes/auth.ts';
 import { googleCallbackRoutes, registerCalendarRoutes } from './routes/calendar.ts';
+import { registerGpsRoutes } from './routes/gps.ts';
 import { registerSyncRoutes } from './routes/sync.ts';
 
 export function createApp() {
@@ -14,6 +15,7 @@ export function createApp() {
   api.use('*', requireAuth);
   registerSyncRoutes(api);
   registerCalendarRoutes(api);
+  registerGpsRoutes(api);
   app.route('/v1', api);
   return app;
 }

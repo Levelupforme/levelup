@@ -7,6 +7,11 @@ import {
   type ProgressProfile,
 } from '../storage/progressStore';
 import {
+  createAsyncQuestRepository,
+  createEmptyQuestState,
+  type QuestState,
+} from '../storage/questStore';
+import {
   createAsyncReviewRepository,
   createEmptyReviewState,
   type ReviewState,
@@ -32,20 +37,26 @@ type ServerDoc = {
 const scheduleRepo = createAsyncScheduleRepository();
 const progressRepo = createAsyncProgressRepository();
 const reviewRepo = createAsyncReviewRepository();
+const questRepo = createAsyncQuestRepository();
 
-const KINDS: SyncKind[] = ['schedules', 'progress', 'reviews'];
+const KINDS: SyncKind[] = ['schedules', 'progress', 'reviews', 'quests'];
 
-function coercePulled(kind: SyncKind, data: unknown): ScheduleItem[] | ProgressProfile | ReviewState {
+function coercePulled(
+  kind: SyncKind,
+  data: unknown,
+): ScheduleItem[] | ProgressProfile | ReviewState | QuestState {
   if (kind === 'schedules') {
     if (data == null) return [];
     if (!Array.isArray(data)) throw new Error('sync schedules: expected array');
     return data as ScheduleItem[];
   }
   if (data == null) {
-    return kind === 'progress' ? createEmptyProfile() : createEmptyReviewState('seed_default');
+    if (kind === 'progress') return createEmptyProfile();
+    if (kind === 'quests') return createEmptyQuestState();
+    return createEmptyReviewState('seed_default');
   }
   if (typeof data !== 'object' || Array.isArray(data)) throw new Error(`sync ${kind}: expected object`);
-  return data as ProgressProfile | ReviewState;
+  return data as ProgressProfile | ReviewState | QuestState;
 }
 
 async function readServer(kind: SyncKind): Promise<ServerDoc> {
@@ -96,7 +107,9 @@ export async function syncDocument<T>(kind: SyncKind, handlers: SyncHandlers<T>)
   if (body.updatedAt) await handlers.setLocalUpdatedAt(body.updatedAt);
 }
 
-function handlersFor(kind: SyncKind): SyncHandlers<ScheduleItem[] | ProgressProfile | ReviewState> {
+function handlersFor(
+  kind: SyncKind,
+): SyncHandlers<ScheduleItem[] | ProgressProfile | ReviewState | QuestState> {
   const getLocalUpdatedAt = () => AsyncStorage.getItem(syncMetaKey(kind));
   const setLocalUpdatedAt = (iso: string) => AsyncStorage.setItem(syncMetaKey(kind), iso);
   if (kind === 'schedules') {
@@ -111,6 +124,14 @@ function handlersFor(kind: SyncKind): SyncHandlers<ScheduleItem[] | ProgressProf
     return {
       loadLocal: () => progressRepo.load(),
       saveLocal: (data) => progressRepo.save(data as ProgressProfile),
+      getLocalUpdatedAt,
+      setLocalUpdatedAt,
+    };
+  }
+  if (kind === 'quests') {
+    return {
+      loadLocal: () => questRepo.load(),
+      saveLocal: (data) => questRepo.save(data as QuestState),
       getLocalUpdatedAt,
       setLocalUpdatedAt,
     };

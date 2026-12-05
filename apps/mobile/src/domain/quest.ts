@@ -119,6 +119,28 @@ export function createQuestDraft(input: CreateQuestInput): Quest {
   };
 }
 
+export function isQuestActive(quest: Quest): boolean {
+  return quest.status === 'open' || quest.status === 'active';
+}
+
+export function joinQuest(
+  quest: Quest,
+  userId: string,
+  joinedAt: string,
+  stake = QUEST_DEFAULT_STAKE,
+): Quest | null {
+  if (!isQuestActive(quest)) return null;
+  if (quest.participants.some((p) => p.userId === userId)) return quest;
+  return {
+    ...quest,
+    status: 'active',
+    participants: [
+      ...quest.participants,
+      { userId, stake, joinedAt, weekHits: {} },
+    ],
+  };
+}
+
 export function recordWeekHit(quest: Quest, userId: string, dayISO: string): Quest {
   const week = weekStartMondayISO(dayISO);
   return {
