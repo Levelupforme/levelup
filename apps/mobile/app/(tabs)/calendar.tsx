@@ -11,9 +11,9 @@ import { colors, radii, shadows } from '@/src/theme/tokens';
 type ViewMode = 'day' | 'week' | 'month';
 
 const modes: { label: string; value: ViewMode }[] = [
-  { label: 'Day', value: 'day' },
-  { label: 'Week', value: 'week' },
-  { label: 'Month', value: 'month' },
+  { label: '일', value: 'day' },
+  { label: '주', value: 'week' },
+  { label: '월', value: 'month' },
 ];
 
 const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];

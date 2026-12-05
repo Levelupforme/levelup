@@ -133,12 +133,15 @@ const styles = StyleSheet.create({
   },
   chip: {
     backgroundColor: colors.card,
+    borderColor: colors.peach,
+    borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: 16,
     paddingVertical: 9,
   },
   chipActive: {
-    backgroundColor: colors.accentBlue,
+    backgroundColor: colors.lavender,
+    borderColor: colors.lavender,
   },
   chipText: {
     color: colors.textMuted,

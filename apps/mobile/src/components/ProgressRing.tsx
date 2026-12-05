@@ -49,13 +49,13 @@ export function ProgressRing({
           ]}
         />
         <Text style={styles.rate}>{percentage(clampedRate)}</Text>
-        <Text style={styles.total}>{total} tasks today</Text>
+        <Text style={styles.total}>오늘 일정 {total}개</Text>
       </View>
 
       <View style={styles.counts}>
-        <Text style={styles.countText}>Done {completed}</Text>
-        <Text style={styles.countText}>Doing {inProgress}</Text>
-        <Text style={styles.countText}>Left {left}</Text>
+        <Text style={styles.countText}>완료 {completed}</Text>
+        <Text style={styles.countText}>진행 {inProgress}</Text>
+        <Text style={styles.countText}>남음 {left}</Text>
       </View>
     </View>
   );

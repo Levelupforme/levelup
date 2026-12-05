@@ -17,3 +17,13 @@ Complete. Replaced the starter tab template with Home, Calendar, Assistant, and 
 
 ## Concerns
 - No live browser or simulator interaction was run; verification is compile, test, and web export only.
+
+## Review Fix: Important Task 6
+- Changed Calendar mode labels from Day/Week/Month to 일/주/월.
+- Localized ProgressRing labels to Korean: 오늘 일정, 완료, 진행, 남음.
+- Added `expo-linear-gradient` and gave the Assistant tab a soft lavender-to-peach gradient background.
+- Increased palette usage with lavender/peach accents on Home chips and Assistant card details.
+
+## Review Fix Verification
+- `npx tsc --noEmit` passed.
+- `npm test` passed 5 tests. Existing Node module-type warnings remain.
