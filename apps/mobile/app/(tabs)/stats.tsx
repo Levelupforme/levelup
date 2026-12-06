@@ -4,6 +4,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fro
 
 import { apiFetch } from '@/src/api/client';
 import { beginGoogleConnect, runGoogleExport, runGoogleImport } from '@/src/api/googleCalendar';
+import { runTestPush } from '@/src/api/remoteNotify';
 import { syncPullAll } from '@/src/api/sync';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
@@ -54,6 +55,9 @@ export default function StatsScreen() {
   const [googleStatus, setGoogleStatus] = useState('');
   const [googleIsError, setGoogleIsError] = useState(false);
   const [googleBusy, setGoogleBusy] = useState<'connect' | 'import' | 'export' | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushStatus, setPushStatus] = useState('');
+  const [pushIsError, setPushIsError] = useState(false);
   const savingRef = useRef(false);
   const googleBusyRef = useRef<'connect' | 'import' | 'export' | null>(null);
   const todayISO = localDayISO();
@@ -131,6 +135,33 @@ export default function StatsScreen() {
     } finally {
       googleBusyRef.current = null;
       setGoogleBusy(null);
+    }
+  }
+
+  async function handleTestPush() {
+    if (pushBusy) return;
+    setPushBusy(true);
+    setPushStatus('');
+    try {
+      const result = await runTestPush(() =>
+        apiFetch('/v1/push/notify', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: 'LevelUp 테스트',
+            body: '원격 푸시가 정상적으로 도착했어요.',
+          }),
+        }),
+      );
+      setPushIsError(!result.ok);
+      setPushStatus(
+        result.ok
+          ? result.sent === 0
+            ? '보낼 토큰이 없었어요.'
+            : `테스트 푸시 ${result.sent}건 전송`
+          : result.message,
+      );
+    } finally {
+      setPushBusy(false);
     }
   }
 
@@ -379,6 +410,7 @@ export default function StatsScreen() {
 
         <SoftCard style={styles.card}>
           <Text style={styles.cardTitle}>Google 캘린더</Text>
+          <Text style={styles.empty}>내보내기를 쓰려면 연동을 다시 한 번 해주세요 (쓰기 권한).</Text>
           {googleStatus ? <Text style={googleIsError ? styles.error : styles.empty}>{googleStatus}</Text> : null}
           <Pressable
             accessibilityRole="button"
@@ -403,6 +435,20 @@ export default function StatsScreen() {
             style={({ pressed }) => [styles.linkButton, (pressed || googleBusy !== null) && styles.linkPressed]}
           >
             <Text style={styles.linkText}>{googleBusy === 'export' ? '내보내는 중…' : '내보내기'}</Text>
+          </Pressable>
+        </SoftCard>
+
+        <SoftCard style={styles.card}>
+          <Text style={styles.cardTitle}>원격 푸시</Text>
+          <Text style={styles.empty}>기기 토큰이 등록된 뒤 테스트 알림을 보낼 수 있어요.</Text>
+          {pushStatus ? <Text style={pushIsError ? styles.error : styles.empty}>{pushStatus}</Text> : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={pushBusy}
+            onPress={() => void handleTestPush()}
+            style={({ pressed }) => [styles.linkButton, (pressed || pushBusy) && styles.linkPressed]}
+          >
+            <Text style={styles.linkText}>{pushBusy ? '보내는 중…' : '테스트 푸시 보내기'}</Text>
           </Pressable>
         </SoftCard>
 

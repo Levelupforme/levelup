@@ -1,3 +1,5 @@
+import { classifyTheme, type LifeTheme } from '../domain/lifeTheme.ts';
+
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 /** events scope covers read + write (export). Existing users must re-consent. */
@@ -16,7 +18,7 @@ export type GoogleScheduleItem = {
   id: string;
   title: string;
   kind: 'event';
-  category: 'personal';
+  category: LifeTheme;
   startsAt: string;
   endsAt: string;
   status: 'pending';
@@ -89,7 +91,7 @@ export function mapGoogleEvents(events: GoogleEvent[]): GoogleScheduleItem[] {
       id: `google_${event.id}`,
       title,
       kind: 'event',
-      category: 'personal',
+      category: classifyTheme(title),
       startsAt,
       endsAt: eventInstant(event.end) ?? startsAt,
       status: 'pending',
