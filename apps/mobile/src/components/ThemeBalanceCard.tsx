@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 16, fontWeight: '700' },
   total: { color: colors.textMuted, fontSize: 13, marginBottom: 4 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  label: { color: colors.text, fontSize: 13, fontWeight: '600', width: 36 },
+  label: { color: colors.text, fontSize: 13, fontWeight: '600', width: 52 },
   track: {
     backgroundColor: colors.background,
     borderRadius: 999,

@@ -98,11 +98,11 @@ export function explainThemeBalance(map: ThemeMinutes, periodLabel: string): str
   const top = ranked[0];
   const tip =
     top.theme === 'mind' && top.share >= 0.5
-      ? '머리에 시간이 몰려 있어요. 몸이나 사이 일정을 조금 넣어보면 균형이 좋아질 거예요.'
+      ? 'Mind 테마에 시간이 많이 몰려 있어요!'
       : top.theme === 'body' && top.share >= 0.45
-        ? '몸 활동이 잘 채워져 있어요. 이 페이스를 유지해 보세요.'
+        ? 'Body 활동이 잘 채워져 있어요. 이 페이스를 유지해 보세요.'
         : top.theme === 'spirit' && top.share < 0.1
-          ? '마음(회고·명상) 비중이 작아요. 짧은 회고만 넣어도 도움이 돼요.'
+          ? 'Spirit 비중이 작아요. 짧은 회고만 넣어도 도움이 돼요.'
           : '가장 많이 쓴 테마를 기준으로 한 주를 돌아보면 좋아요.';
   return `${periodLabel} 테마 시간 (총 ${formatMinutes(total)})\n${lines.join('\n')}\n\n${tip}`;
 }

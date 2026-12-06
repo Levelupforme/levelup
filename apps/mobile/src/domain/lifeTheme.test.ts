@@ -18,6 +18,6 @@ test('normalizeTheme migrates legacy personal/work', () => {
   assert.equal(normalizeTheme('nope'), 'life');
 });
 
-test('themeLabel returns Korean labels', () => {
-  assert.equal(themeLabel('spirit'), '마음');
+test('themeLabel returns English labels', () => {
+  assert.equal(themeLabel('spirit'), 'Spirit');
 });

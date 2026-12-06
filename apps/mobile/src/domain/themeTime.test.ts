@@ -60,6 +60,7 @@ test('themeMinutesForWeek spans Monday week and explainThemeBalance talks', () =
   assert.equal(week.body, 60);
   assert.equal(week.mind, 180);
   const text = explainThemeBalance(week, '이번 주');
-  assert.match(text, /머리/);
-  assert.match(text, /몸/);
+  assert.match(text, /Mind/);
+  assert.match(text, /Body/);
+  assert.match(text, /Mind 테마에 시간이 많이 몰려 있어요!/);
 });

@@ -5,11 +5,11 @@ export type LifeTheme = (typeof LIFE_THEMES)[number];
 export type ScheduleCategory = LifeTheme;
 
 export const THEME_META: Record<LifeTheme, { label: string; color: string }> = {
-  body: { label: '몸', color: '#34C759' },
-  mind: { label: '머리', color: '#6B8CFF' },
-  spirit: { label: '마음', color: '#AF52DE' },
-  bond: { label: '사이', color: '#FF9F0A' },
-  life: { label: '생활', color: '#8E8E93' },
+  body: { label: 'Body', color: '#34C759' },
+  mind: { label: 'Mind', color: '#6B8CFF' },
+  spirit: { label: 'Spirit', color: '#AF52DE' },
+  bond: { label: 'Bond', color: '#FF9F0A' },
+  life: { label: 'Life', color: '#8E8E93' },
 };
 
 const RULES: { theme: LifeTheme; patterns: RegExp[] }[] = [
