@@ -23,5 +23,16 @@ export function upcomingReminderDrafts(items: ScheduleItem[], now = new Date()):
       triggerAt,
     });
   }
-  return drafts;
+  return drafts.sort((a, b) => a.triggerAt.getTime() - b.triggerAt.getTime());
+}
+
+/** Earliest upcoming reminder, or null if none within the week horizon. */
+export function nextReminderDraft(items: ScheduleItem[], now = new Date()): ReminderDraft | null {
+  return upcomingReminderDrafts(items, now)[0] ?? null;
+}
+
+export function formatReminderClock(triggerAt: Date): string {
+  const h = triggerAt.getHours();
+  const m = String(triggerAt.getMinutes()).padStart(2, '0');
+  return `${h}:${m}`;
 }

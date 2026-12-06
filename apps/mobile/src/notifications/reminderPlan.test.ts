@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createScheduleItem, type ScheduleItem, type ScheduleStatus } from '../domain/schedule.ts';
-import { upcomingReminderDrafts } from './reminderPlan.ts';
+import { formatReminderClock, nextReminderDraft, upcomingReminderDrafts } from './reminderPlan.ts';
 
 const NOW = new Date('2026-12-06T00:00:00.000Z');
 
@@ -74,4 +74,20 @@ test('skips reminders that would already have fired and starts past the 7 day ho
     drafts.map((draft) => draft.body),
     ['Edge · 15분 후 시작'],
   );
+});
+
+test('nextReminderDraft returns the earliest upcoming reminder', () => {
+  const next = nextReminderDraft(
+    [
+      item('Later', '2026-12-06T04:00:00.000Z'),
+      item('Sooner', '2026-12-06T02:00:00.000Z'),
+    ],
+    NOW,
+  );
+  assert.equal(next?.body, 'Sooner · 15분 후 시작');
+  assert.equal(nextReminderDraft([], NOW), null);
+});
+
+test('formatReminderClock renders H:MM in local time', () => {
+  assert.equal(formatReminderClock(new Date(2026, 11, 6, 10, 45, 0, 0)), '10:45');
 });

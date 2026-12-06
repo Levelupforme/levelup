@@ -15,6 +15,7 @@ import { todayProgress } from '@/src/domain/progress';
 import { canOpenWeeklyPlan } from '@/src/domain/planSession';
 import { explainThemeBalance, themeMinutesForWeek } from '@/src/domain/themeTime';
 import { buildWidgetSnapshot } from '@/src/domain/widgetSnapshot';
+import { formatReminderClock, nextReminderDraft } from '@/src/notifications/reminderPlan';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
@@ -82,6 +83,7 @@ export default function HomeScreen() {
     () => explainThemeBalance(themeMinutesForWeek(items, todayISO), '이번 주'),
     [items, todayISO],
   );
+  const nextReminder = useMemo(() => nextReminderDraft(items), [items]);
   const weeklyPlanUnlocked = canOpenWeeklyPlan(level);
 
   useEffect(() => {
@@ -187,6 +189,13 @@ export default function HomeScreen() {
           <Text style={styles.tipText} numberOfLines={2}>
             {weekTip}
           </Text>
+          {nextReminder ? (
+            <Text style={styles.reminderText} numberOfLines={1}>
+              {`다음 알림 ${formatReminderClock(nextReminder.triggerAt)} · ${nextReminder.body}`}
+            </Text>
+          ) : (
+            <Text style={styles.reminderText}>예정된 알림이 없어요</Text>
+          )}
         </SoftCard>
 
         {!ready || filteredItems.length === 0 ? (
@@ -321,6 +330,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,
+  },
+  reminderText: {
+    color: colors.accentBlue,
+    fontSize: 13,
+    fontWeight: '700',
   },
   list: {
     gap: 12,
