@@ -47,6 +47,10 @@ export function themeLabel(theme: LifeTheme): string {
   return THEME_META[theme].label;
 }
 
+export function themeColor(theme: LifeTheme): string {
+  return THEME_META[normalizeTheme(theme)].color;
+}
+
 /**
  * Auto-classify a schedule title into a life theme.
  * First matching rule wins; default is `life` (생활/기타).

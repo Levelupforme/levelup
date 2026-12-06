@@ -1,4 +1,5 @@
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { THEME_META, normalizeTheme } from '../domain/lifeTheme';
 import { ScheduleItem } from '../domain/schedule';
 import { colors, radii } from '../theme/tokens';
 import { SoftCard } from './SoftCard';
@@ -18,7 +19,8 @@ function formatTimeRange(item: ScheduleItem) {
 
 export function ScheduleRow({ item, onToggle, style }: ScheduleRowProps) {
   const completed = item.status === 'completed';
-  const accentColor = completed ? colors.completed : colors.accentBlue;
+  const theme = normalizeTheme(item.category);
+  const accentColor = completed ? colors.completed : THEME_META[theme].color;
 
   return (
     <SoftCard style={[styles.card, style]}>
@@ -27,7 +29,9 @@ export function ScheduleRow({ item, onToggle, style }: ScheduleRowProps) {
         <Text style={[styles.title, completed && styles.completedTitle]} numberOfLines={1}>
           {item.title}
         </Text>
-        <Text style={styles.time}>{formatTimeRange(item)}</Text>
+        <Text style={styles.meta}>
+          {THEME_META[theme].label} · {formatTimeRange(item)}
+        </Text>
       </View>
       <Pressable
         accessibilityLabel={`${item.title} 완료 토글`}
@@ -70,7 +74,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textDecorationLine: 'line-through',
   },
-  time: {
+  meta: {
     color: colors.textMuted,
     fontSize: 13,
     marginTop: 6,
