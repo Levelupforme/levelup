@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import {
   buildGoogleAuthUrl,
   exchangeCodeForRefreshToken,
+  exportSchedulesToGoogle,
   listUpcomingGoogleEvents,
   mergeGoogleSchedules,
   readGoogleConfig,
@@ -111,5 +112,31 @@ export function registerCalendarRoutes(api: Hono<{ Variables: AuthVars }>) {
     }
 
     return c.json({ imported: listed.events.length, updatedAt: updatedAt.toISOString() });
+  });
+
+  api.post('/calendar/google/export', async (c) => {
+    const config = readGoogleConfig();
+    if (!config) return c.json({ error: 'google_not_configured' }, 501);
+
+    const userId = c.get('userId');
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { googleRefreshToken: true, googleCalendarId: true, schedulesJson: true },
+    });
+    if (!user) return c.json({ error: 'not_found' }, 404);
+    if (!user.googleRefreshToken) return c.json({ error: 'google_not_linked' }, 400);
+
+    const refreshed = await refreshAccessToken(config, user.googleRefreshToken);
+    if (!refreshed.ok) return c.json({ error: refreshed.error }, 502);
+
+    const exported = await exportSchedulesToGoogle({
+      accessToken: refreshed.accessToken,
+      calendarId: user.googleCalendarId || 'primary',
+      schedules: user.schedulesJson,
+      nowISO: new Date().toISOString(),
+    });
+    if (!exported.ok) return c.json({ error: exported.error }, 502);
+
+    return c.json({ exported: exported.exported });
   });
 }

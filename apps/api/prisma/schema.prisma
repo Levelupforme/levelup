@@ -25,4 +25,5 @@ model User {
   friendsUpdatedAt   DateTime?
   googleRefreshToken String?
   googleCalendarId   String?
+  pushTokensJson     Json?
 }

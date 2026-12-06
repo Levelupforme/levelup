@@ -4,6 +4,7 @@ import { authRoutes } from './routes/auth.ts';
 import { googleCallbackRoutes, registerCalendarRoutes } from './routes/calendar.ts';
 import { registerFriendRoutes, registerPublicProfileRoutes } from './routes/friends.ts';
 import { registerGpsRoutes } from './routes/gps.ts';
+import { registerPushRoutes } from './routes/push.ts';
 import { registerSyncRoutes } from './routes/sync.ts';
 
 export function createApp() {
@@ -19,6 +20,7 @@ export function createApp() {
   registerCalendarRoutes(api);
   registerGpsRoutes(api);
   registerFriendRoutes(api);
+  registerPushRoutes(api);
   app.route('/v1', api);
   return app;
 }

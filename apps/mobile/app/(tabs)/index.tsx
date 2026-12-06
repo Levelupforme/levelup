@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BadgeStrip } from '@/src/components/BadgeStrip';
@@ -17,6 +17,7 @@ import { useProgress } from '@/src/state/ProgressContext';
 import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
+import { persistWidgetSnapshot } from '@/src/widgets/widgetBridge';
 
 type ChipValue = 'all' | LifeTheme;
 
@@ -75,6 +76,11 @@ export default function HomeScreen() {
       }),
     [condition, level, profile.displayName, progress.left],
   );
+
+  useEffect(() => {
+    if (!ready || !progressReady) return;
+    void persistWidgetSnapshot(widget);
+  }, [widget, ready, progressReady]);
 
   const onToggle = async (id: string) => {
     const updated = await toggle(id);

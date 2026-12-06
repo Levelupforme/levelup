@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { beginGoogleConnect, runGoogleImport } from './googleCalendar.ts';
+import { beginGoogleConnect, runGoogleExport, runGoogleImport } from './googleCalendar.ts';
 
 function jsonResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -99,4 +99,27 @@ test('runGoogleImport reports when the imported schedules cannot be pulled', asy
     },
   );
   assert.deepEqual(result, { ok: false, message: '가져왔지만 기기에 반영하지 못했어요.' });
+});
+
+test('runGoogleExport syncs then posts export count', async () => {
+  const order: string[] = [];
+  const result = await runGoogleExport(
+    async () => {
+      order.push('export');
+      return jsonResponse(200, { exported: 3 });
+    },
+    async () => {
+      order.push('sync');
+    },
+  );
+  assert.deepEqual(result, { ok: true, exported: 3 });
+  assert.deepEqual(order, ['sync', 'export']);
+});
+
+test('runGoogleExport explains not linked', async () => {
+  const result = await runGoogleExport(
+    async () => jsonResponse(400, { error: 'google_not_linked' }),
+    async () => undefined,
+  );
+  assert.deepEqual(result, { ok: false, message: '먼저 Google 캘린더를 연동해 주세요.' });
 });

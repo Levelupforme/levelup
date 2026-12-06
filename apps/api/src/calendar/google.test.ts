@@ -9,6 +9,7 @@ import {
   mergeGoogleSchedules,
   readGoogleConfig,
   refreshAccessToken,
+  selectSchedulesForExport,
 } from './google.ts';
 
 const config = {
@@ -44,7 +45,7 @@ test('readGoogleConfig requires a client id, secret, and redirect uri', () => {
   );
 });
 
-test('buildGoogleAuthUrl asks for offline calendar read and puts the user id in state', () => {
+test('buildGoogleAuthUrl asks for offline calendar events scope and puts the user id in state', () => {
   const url = new URL(
     buildGoogleAuthUrl({
       clientId: 'client-id',
@@ -56,7 +57,7 @@ test('buildGoogleAuthUrl asks for offline calendar read and puts the user id in 
   assert.equal(url.searchParams.get('client_id'), 'client-id');
   assert.equal(url.searchParams.get('redirect_uri'), config.redirectUri);
   assert.equal(url.searchParams.get('response_type'), 'code');
-  assert.equal(url.searchParams.get('scope'), 'https://www.googleapis.com/auth/calendar.readonly');
+  assert.equal(url.searchParams.get('scope'), 'https://www.googleapis.com/auth/calendar.events');
   assert.equal(url.searchParams.get('access_type'), 'offline');
   assert.equal(url.searchParams.get('prompt'), 'consent');
   assert.equal(url.searchParams.get('state'), 'user_123');
@@ -274,6 +275,19 @@ test('listUpcomingGoogleEvents reads the primary calendar for 14 days and follow
   assert.equal(first.searchParams.get('singleEvents'), 'true');
   assert.equal(first.searchParams.get('orderBy'), 'startTime');
   assert.equal(new URL(calls[1]!).searchParams.get('pageToken'), 'p2');
+});
+
+test('selectSchedulesForExport skips google-sourced and past events', () => {
+  const nowISO = '2026-12-06T00:00:00.000Z';
+  const selected = selectSchedulesForExport(
+    [
+      { id: 'past', title: 'Old', startsAt: '2026-12-01T10:00:00.000Z', endsAt: '2026-12-01T11:00:00.000Z' },
+      { id: 'g', title: 'G', startsAt: '2026-12-07T10:00:00.000Z', endsAt: '2026-12-07T11:00:00.000Z', source: 'google' },
+      { id: 'local', title: 'Gym', startsAt: '2026-12-07T07:00:00.000Z', endsAt: '2026-12-07T08:00:00.000Z' },
+    ],
+    nowISO,
+  );
+  assert.deepEqual(selected.map((s) => s.id), ['local']);
 });
 
 test('listUpcomingGoogleEvents encodes a calendar id and fails closed on a Google error', async () => {

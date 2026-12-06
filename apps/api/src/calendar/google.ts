@@ -1,8 +1,10 @@
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const CALENDAR_READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+/** events scope covers read + write (export). Existing users must re-consent. */
+const CALENDAR_EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 const IMPORT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_EVENT_PAGES = 10;
+const MAX_EXPORT_EVENTS = 50;
 
 export type GoogleConfig = {
   clientId: string;
@@ -51,7 +53,7 @@ export function buildGoogleAuthUrl(input: { clientId: string; redirectUri: strin
   url.searchParams.set('client_id', input.clientId);
   url.searchParams.set('redirect_uri', input.redirectUri);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', CALENDAR_READONLY_SCOPE);
+  url.searchParams.set('scope', CALENDAR_EVENTS_SCOPE);
   url.searchParams.set('access_type', 'offline');
   url.searchParams.set('prompt', 'consent');
   url.searchParams.set('state', input.state);
@@ -220,4 +222,85 @@ export async function listUpcomingGoogleEvents(input: {
   }
 
   return { ok: true, events: mapGoogleEvents(events) };
+}
+
+export type ExportableSchedule = {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  source?: string;
+};
+
+export function selectSchedulesForExport(schedules: unknown, nowISO: string): ExportableSchedule[] {
+  if (!Array.isArray(schedules)) return [];
+  const now = Date.parse(nowISO);
+  const out: ExportableSchedule[] = [];
+  for (const raw of schedules) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Record<string, unknown>;
+    if (item.source === 'google') continue;
+    if (typeof item.id !== 'string' || typeof item.title !== 'string') continue;
+    if (typeof item.startsAt !== 'string' || typeof item.endsAt !== 'string') continue;
+    if (Date.parse(item.endsAt) < now) continue;
+    out.push({
+      id: item.id,
+      title: item.title,
+      startsAt: item.startsAt,
+      endsAt: item.endsAt,
+    });
+    if (out.length >= MAX_EXPORT_EVENTS) break;
+  }
+  return out;
+}
+
+export async function insertGoogleEvent(input: {
+  accessToken: string;
+  calendarId: string;
+  event: ExportableSchedule;
+  fetchImpl?: typeof fetch;
+}): Promise<{ ok: true; googleEventId: string } | { ok: false; error: 'google_request_failed' }> {
+  const fetchImpl = input.fetchImpl ?? fetch;
+  const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(input.calendarId)}/events`;
+  const res = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${input.accessToken}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      summary: input.event.title,
+      start: { dateTime: input.event.startsAt },
+      end: { dateTime: input.event.endsAt },
+      extendedProperties: { private: { levelupId: input.event.id } },
+    }),
+  });
+  if (!res.ok) return { ok: false, error: 'google_request_failed' };
+  const payload = await readJson(res);
+  const id =
+    payload && typeof payload === 'object' ? (payload as { id?: unknown }).id : undefined;
+  if (typeof id !== 'string' || id.length === 0) return { ok: false, error: 'google_request_failed' };
+  return { ok: true, googleEventId: id };
+}
+
+export async function exportSchedulesToGoogle(input: {
+  accessToken: string;
+  calendarId: string;
+  schedules: unknown;
+  nowISO: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{ ok: true; exported: number } | { ok: false; error: 'google_request_failed' }> {
+  const selected = selectSchedulesForExport(input.schedules, input.nowISO);
+  let exported = 0;
+  for (const event of selected) {
+    const inserted = await insertGoogleEvent({
+      accessToken: input.accessToken,
+      calendarId: input.calendarId,
+      event,
+      fetchImpl: input.fetchImpl,
+    });
+    if (!inserted.ok) return inserted;
+    exported += 1;
+  }
+  return { ok: true, exported };
 }

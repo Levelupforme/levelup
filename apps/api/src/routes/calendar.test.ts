@@ -88,7 +88,7 @@ describe('google calendar routes', { concurrency: 1 }, () => {
       const state = url.searchParams.get('state');
       assert.ok(state && state.split('.').length === 3);
       assert.notEqual(state, 'user_start');
-      assert.equal(url.searchParams.get('scope'), 'https://www.googleapis.com/auth/calendar.readonly');
+      assert.equal(url.searchParams.get('scope'), 'https://www.googleapis.com/auth/calendar.events');
       assert.equal(body.url.includes('test-secret'), false);
     } finally {
       restore();

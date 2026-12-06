@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { apiFetch } from '@/src/api/client';
-import { beginGoogleConnect, runGoogleImport } from '@/src/api/googleCalendar';
+import { beginGoogleConnect, runGoogleExport, runGoogleImport } from '@/src/api/googleCalendar';
 import { syncPullAll } from '@/src/api/sync';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
@@ -53,9 +53,9 @@ export default function StatsScreen() {
   const [savingWeekly, setSavingWeekly] = useState(false);
   const [googleStatus, setGoogleStatus] = useState('');
   const [googleIsError, setGoogleIsError] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState<'connect' | 'import' | null>(null);
+  const [googleBusy, setGoogleBusy] = useState<'connect' | 'import' | 'export' | null>(null);
   const savingRef = useRef(false);
-  const googleBusyRef = useRef<'connect' | 'import' | null>(null);
+  const googleBusyRef = useRef<'connect' | 'import' | 'export' | null>(null);
   const todayISO = localDayISO();
   const sunday = isSunday(todayISO);
   const weekStart = weekStartMondayISO(todayISO);
@@ -126,6 +126,28 @@ export default function StatsScreen() {
         ? result.imported === 0
           ? '가져올 일정이 없었어요.'
           : `${result.imported}개를 가져왔어요.`
+        : result.message;
+      showGoogleStatus(message, !result.ok);
+    } finally {
+      googleBusyRef.current = null;
+      setGoogleBusy(null);
+    }
+  }
+
+  async function handleGoogleExport() {
+    if (googleBusyRef.current) return;
+    googleBusyRef.current = 'export';
+    setGoogleBusy('export');
+    setGoogleStatus('');
+    try {
+      const result = await runGoogleExport(
+        () => apiFetch('/v1/calendar/google/export', { method: 'POST' }),
+        () => syncPullAll(),
+      );
+      const message = result.ok
+        ? result.exported === 0
+          ? '내보낼 앞으로의 일정이 없어요.'
+          : `${result.exported}개를 Google에 내보냈어요.`
         : result.message;
       showGoogleStatus(message, !result.ok);
     } finally {
@@ -356,7 +378,7 @@ export default function StatsScreen() {
         </SoftCard>
 
         <SoftCard style={styles.card}>
-          <Text style={styles.cardTitle}>Google 캘린더 가져오기</Text>
+          <Text style={styles.cardTitle}>Google 캘린더</Text>
           {googleStatus ? <Text style={googleIsError ? styles.error : styles.empty}>{googleStatus}</Text> : null}
           <Pressable
             accessibilityRole="button"
@@ -373,6 +395,14 @@ export default function StatsScreen() {
             style={({ pressed }) => [styles.linkButton, (pressed || googleBusy !== null) && styles.linkPressed]}
           >
             <Text style={styles.linkText}>{googleBusy === 'import' ? '가져오는 중…' : '가져오기'}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={googleBusy !== null}
+            onPress={handleGoogleExport}
+            style={({ pressed }) => [styles.linkButton, (pressed || googleBusy !== null) && styles.linkPressed]}
+          >
+            <Text style={styles.linkText}>{googleBusy === 'export' ? '내보내는 중…' : '내보내기'}</Text>
           </Pressable>
         </SoftCard>
 
