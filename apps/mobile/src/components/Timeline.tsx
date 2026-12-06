@@ -1,4 +1,5 @@
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { THEME_META, normalizeTheme } from '../domain/lifeTheme';
 import { ScheduleItem } from '../domain/schedule';
 import { colors, radii } from '../theme/tokens';
 import { ScheduleRow } from './ScheduleRow';
@@ -40,15 +41,18 @@ export function Timeline({ dayISO, items, onToggle, showNowLine = dayISO === tod
           <Text style={styles.emptyDescription}>+ 버튼으로 새 일정을 추가해 보세요.</Text>
         </SoftCard>
       ) : (
-        items.map((item) => (
-          <View key={item.id} style={styles.row}>
-            <View style={styles.hourGutter}>
-              <Text style={styles.hourText}>{formatHour(item)}</Text>
-              <View style={styles.gutterDot} />
+        items.map((item) => {
+          const theme = normalizeTheme(item.category);
+          return (
+            <View key={item.id} style={styles.row}>
+              <View style={styles.hourGutter}>
+                <Text style={styles.hourText}>{formatHour(item)}</Text>
+                <View style={[styles.gutterDot, { backgroundColor: THEME_META[theme].color }]} />
+              </View>
+              <ScheduleRow item={item} onToggle={onToggle} style={styles.scheduleRow} />
             </View>
-            <ScheduleRow item={item} onToggle={onToggle} style={styles.scheduleRow} />
-          </View>
-        ))
+          );
+        })
       )}
     </View>
   );

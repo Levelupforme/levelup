@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { Timeline } from '@/src/components/Timeline';
 import { WeekStrip } from '@/src/components/WeekStrip';
+import { THEME_META, normalizeTheme, type LifeTheme } from '@/src/domain/lifeTheme';
 import { schedulesForDay } from '@/src/domain/schedule';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
@@ -69,6 +70,15 @@ export default function CalendarScreen() {
   const [mode, setMode] = useState<ViewMode>('day');
   const dayItems = useMemo(() => schedulesForDay(items, dayISO), [items, dayISO]);
   const itemDays = useMemo(() => new Set(items.map((item) => localDayISO(new Date(item.startsAt)))), [items]);
+  const dayThemeColor = useMemo(() => {
+    const map = new Map<string, LifeTheme>();
+    for (const item of items) {
+      const key = localDayISO(new Date(item.startsAt));
+      if (map.has(key)) continue;
+      map.set(key, normalizeTheme(item.category));
+    }
+    return map;
+  }, [items]);
   const monthCells = useMemo(() => buildMonthCells(dayISO), [dayISO]);
   const today = localDayISO(new Date());
 
@@ -115,6 +125,8 @@ export default function CalendarScreen() {
               const cellISO = cell ? localDayISO(cell) : `blank-${index}`;
               const active = cellISO === dayISO;
               const hasItem = cell ? itemDays.has(cellISO) : false;
+              const theme = hasItem ? dayThemeColor.get(cellISO) : undefined;
+              const dotColor = theme ? THEME_META[theme].color : undefined;
 
               return (
                 <Pressable
@@ -128,7 +140,14 @@ export default function CalendarScreen() {
                   {cell ? (
                     <>
                       <Text style={[styles.monthDay, active && styles.monthDayActive]}>{cell.getDate()}</Text>
-                      <View style={[styles.monthDot, hasItem && styles.monthDotFilled, active && styles.monthDotActive]} />
+                      <View
+                        style={[
+                          styles.monthDot,
+                          hasItem && styles.monthDotFilled,
+                          hasItem && dotColor ? { backgroundColor: dotColor } : null,
+                          active && styles.monthDotActive,
+                        ]}
+                      />
                     </>
                   ) : null}
                 </Pressable>
