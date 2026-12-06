@@ -11,6 +11,7 @@ type ScheduleContextValue = {
   dayISO: string;
   setDayISO: (day: string) => void;
   add: (input: CreateScheduleInput) => Promise<void>;
+  addMany: (inputs: CreateScheduleInput[]) => Promise<void>;
   toggle: (id: string) => Promise<ScheduleItem | undefined>;
   progress: ReturnType<typeof todayProgress>;
   ready: boolean;
@@ -117,6 +118,15 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
     [persistFrom],
   );
 
+  const addMany = useCallback(
+    async (inputs: CreateScheduleInput[]) => {
+      if (inputs.length === 0) return;
+      const created = inputs.map((input) => createScheduleItem(input));
+      await persistFrom((prev) => [...prev, ...created]);
+    },
+    [persistFrom],
+  );
+
   const toggle = useCallback(
     async (id: string) => {
       const next = await persistFrom((prev) => prev.map((item) => (item.id === id ? toggleComplete(item) : item)));
@@ -127,8 +137,8 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
 
   const progress = useMemo(() => todayProgress(items, dayISO), [items, dayISO]);
   const value = useMemo(
-    () => ({ items, dayISO, setDayISO, add, toggle, progress, ready }),
-    [items, dayISO, add, toggle, progress, ready],
+    () => ({ items, dayISO, setDayISO, add, addMany, toggle, progress, ready }),
+    [items, dayISO, add, addMany, toggle, progress, ready],
   );
 
   return <ScheduleContext.Provider value={value}>{children}</ScheduleContext.Provider>;

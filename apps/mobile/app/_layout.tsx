@@ -70,6 +70,8 @@ function RootLayoutNav() {
                   <Stack.Screen name="friends/[code]" options={{ title: '친구 프로필' }} />
                   <Stack.Screen name="codex" options={{ title: '도감' }} />
                   <Stack.Screen name="profile" options={{ presentation: 'modal', title: '프로필' }} />
+                  <Stack.Screen name="plan/week" options={{ presentation: 'modal', title: '주간 계획' }} />
+                  <Stack.Screen name="plan/month" options={{ presentation: 'modal', title: '월·연 계획' }} />
                 </Stack>
               </ThemeProvider>
             </FriendProvider>

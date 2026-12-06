@@ -12,6 +12,7 @@ import { XpBar } from '@/src/components/XpBar';
 import { ThemeBalanceCard } from '@/src/components/ThemeBalanceCard';
 import { badgeLabel } from '@/src/domain/badges';
 import { explainThemeBalance, themeMinutesForMonth, themeMinutesForWeek } from '@/src/domain/themeTime';
+import { canOpenMonthPlan, canOpenWeeklyPlan } from '@/src/domain/planSession';
 import { BOND_WEEKLY_CHECK, POINTS_WEEKLY_CHECK, XP_WEEKLY_CHECK } from '@/src/domain/xp';
 import { isSunday, parseDayParts, weekStartMondayISO } from '@/src/domain/weeklyCheck';
 import { useProgress } from '@/src/state/ProgressContext';
@@ -61,6 +62,8 @@ export default function StatsScreen() {
   const weekThemes = useMemo(() => themeMinutesForWeek(items, todayISO), [items, todayISO]);
   const monthThemes = useMemo(() => themeMinutesForMonth(items, todayISO), [items, todayISO]);
   const weekExplain = useMemo(() => explainThemeBalance(weekThemes, '이번 주'), [weekThemes]);
+  const weeklyPlanUnlocked = canOpenWeeklyPlan(level);
+  const monthPlanUnlocked = canOpenMonthPlan(level);
   const weekly = state.weeklyChecks.find((check) => check.weekStartISO === weekStart);
   const latestReview = useMemo(
     () => [...state.reviews].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0],
@@ -222,6 +225,41 @@ export default function StatsScreen() {
           </Pressable>
         </SoftCard>
 
+        <SoftCard style={styles.card}>
+          <Text style={styles.cardTitle}>계획 세션</Text>
+          <Text style={styles.empty}>
+            {weeklyPlanUnlocked
+              ? '다음 주 일정을 세션으로 한꺼번에 짜요.'
+              : '주간 계획 세션은 Lv3에서 열려요.'}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!weeklyPlanUnlocked}
+            onPress={() => weeklyPlanUnlocked && router.push('/plan/week')}
+            style={({ pressed }) => [
+              styles.linkButton,
+              (!weeklyPlanUnlocked || pressed) && styles.linkPressed,
+            ]}
+          >
+            <Text style={styles.linkText}>
+              {weeklyPlanUnlocked ? '주간 계획 열기' : 'Lv3 해금 필요'}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!monthPlanUnlocked}
+            onPress={() => monthPlanUnlocked && router.push('/plan/month')}
+            style={({ pressed }) => [
+              styles.linkButton,
+              (!monthPlanUnlocked || pressed) && styles.linkPressed,
+            ]}
+          >
+            <Text style={styles.linkText}>
+              {monthPlanUnlocked ? '월·연 계획 열기' : '월·연 계획은 Lv5 해금'}
+            </Text>
+          </Pressable>
+        </SoftCard>
+
         {sunday ? (
           <SoftCard style={styles.card}>
             <Text style={styles.cardTitle}>주간 점검</Text>
@@ -234,6 +272,15 @@ export default function StatsScreen() {
                   {`회고 ${weekly.daysWithReviews}일 · 평균 이행률 ${percentText(weekly.avgCompletionRate)}`}
                 </Text>
                 <Text style={styles.snippet}>{weekly.memo.trim() || '메모 없이 남긴 점검이에요.'}</Text>
+                {weeklyPlanUnlocked ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push('/plan/week')}
+                    style={({ pressed }) => [styles.linkButton, pressed && styles.linkPressed]}
+                  >
+                    <Text style={styles.linkText}>다음 주 계획하기</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : (
               <>
