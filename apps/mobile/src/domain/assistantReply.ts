@@ -13,9 +13,12 @@ export type AssistantProposal = {
   kind: 'event' | 'task';
 };
 
+export type AssistantNavigate = '/plan/week' | '/plan/month';
+
 export type AssistantReply = {
   text: string;
   proposal?: AssistantProposal;
+  navigate?: AssistantNavigate;
 };
 
 export type AssistantContext = {
@@ -119,6 +122,16 @@ export function buildAssistantReply(intent: AssistantIntent, ctx: AssistantConte
         text: `오늘 저녁에 넣을 수 있는 시간이에요.\n${lines}\n예: "저녁 7시에 운동 넣어줘"`,
       };
     }
+    case 'plan_week':
+      return {
+        text: '다음 주 계획 세션으로 이동할까요? 아래 버튼을 누르면 열려요. (Lv3 이상)',
+        navigate: '/plan/week',
+      };
+    case 'plan_month':
+      return {
+        text: '월·연 계획 세션으로 이동할까요? 아래 버튼을 누르면 열려요. (Lv5 이상)',
+        navigate: '/plan/month',
+      };
     case 'add_event': {
       const startsAt = localISOAt(ctx.dayISO, intent.hour, intent.minute);
       const endsAt = new Date(new Date(startsAt).getTime() + 60 * 60_000).toISOString();
@@ -135,7 +148,7 @@ export function buildAssistantReply(intent: AssistantIntent, ctx: AssistantConte
     }
     case 'help':
       return {
-        text: '이렇게 물어보세요.\n· 오늘 일정\n· 이번 주 일정\n· 이번 주 테마\n· 이번 달 시간\n· 회고 요약\n· 빈 시간 찾아줘\n· 저녁 7시에 운동 넣어줘',
+        text: '이렇게 물어보세요.\n· 오늘 일정\n· 이번 주 일정\n· 이번 주 테마\n· 이번 달 시간\n· 주간 계획\n· 월간 계획\n· 회고 요약\n· 빈 시간 찾아줘\n· 저녁 7시에 운동 넣어줘',
       };
     default:
       return {

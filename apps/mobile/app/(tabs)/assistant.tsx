@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -13,7 +14,11 @@ import {
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { parseAssistantIntent } from '@/src/domain/assistantIntent';
-import { buildAssistantReply, type AssistantProposal } from '@/src/domain/assistantReply';
+import {
+  buildAssistantReply,
+  type AssistantNavigate,
+  type AssistantProposal,
+} from '@/src/domain/assistantReply';
 import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
@@ -23,6 +28,7 @@ type ChatMessage = {
   role: 'bot' | 'user';
   text: string;
   proposal?: AssistantProposal;
+  navigate?: AssistantNavigate;
   proposalDone?: boolean;
 };
 
@@ -46,7 +52,7 @@ export default function AssistantScreen() {
     {
       id: 'welcome',
       role: 'bot',
-      text: '오늘 일정·회고·빈 시간·테마 통계를 물어보세요. 예: "이번 주 테마", "이번 달 시간", "저녁 7시에 운동 넣어줘". 일정 추가는 확인 후에만 반영해요.',
+      text: '오늘 일정·회고·빈 시간·테마·계획 세션을 물어보세요. 예: "주간 계획", "이번 주 테마", "저녁 7시에 운동 넣어줘". 일정 추가는 확인 후에만 반영해요.',
     },
   ]);
   const scrollRef = useRef<ScrollView>(null);
@@ -74,6 +80,7 @@ export default function AssistantScreen() {
           role: 'bot',
           text: reply.text,
           proposal: reply.proposal,
+          navigate: reply.navigate,
         },
       ]);
     } finally {
@@ -131,6 +138,17 @@ export default function AssistantScreen() {
                       style={({ pressed }) => [styles.confirmBtn, pressed && styles.pressed]}
                     >
                       <Text style={styles.confirmText}>확인 · 일정 추가</Text>
+                    </Pressable>
+                  ) : null}
+                  {m.navigate ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => router.push(m.navigate!)}
+                      style={({ pressed }) => [styles.confirmBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.confirmText}>
+                        {m.navigate === '/plan/week' ? '주간 계획 열기' : '월·연 계획 열기'}
+                      </Text>
                     </Pressable>
                   ) : null}
                 </SoftCard>

@@ -135,7 +135,26 @@ export function registerCalendarRoutes(api: Hono<{ Variables: AuthVars }>) {
       schedules: user.schedulesJson,
       nowISO: new Date().toISOString(),
     });
-    if (!exported.ok) return c.json({ error: exported.error }, 502);
+    if (!exported.ok) {
+      const status = exported.error === 'schedules_not_a_list' ? 409 : 502;
+      return c.json({ error: exported.error }, status);
+    }
+
+    if (exported.stamps.length > 0) {
+      const updatedAt = new Date();
+      try {
+        await prisma.user.update({
+          where: { id: userId },
+          data: {
+            schedulesJson: exported.schedules as Prisma.InputJsonValue,
+            schedulesUpdatedAt: updatedAt,
+          },
+        });
+      } catch (err) {
+        if (isMissingUser(err)) return c.json({ error: 'not_found' }, 404);
+        throw err;
+      }
+    }
 
     return c.json({ exported: exported.exported });
   });

@@ -5,6 +5,8 @@ export type AssistantIntent =
   | { type: 'suggest_slot' }
   | { type: 'theme_week' }
   | { type: 'theme_month' }
+  | { type: 'plan_week' }
+  | { type: 'plan_month' }
   | { type: 'add_event'; title: string; hour: number; minute: number }
   | { type: 'help' }
   | { type: 'unknown' };
@@ -52,6 +54,14 @@ export function parseAssistantIntent(raw: string): AssistantIntent {
   if (!text) return { type: 'unknown' };
 
   if (/도움|help|명령어|뭐 할 수/.test(text)) return { type: 'help' };
+
+  if (/월\s*간\s*계획|연\s*간\s*계획|월·연|월연\s*계획|month\s*plan|year\s*plan/.test(text)) {
+    return { type: 'plan_month' };
+  }
+  if (/주간\s*계획|다음\s*주\s*계획|계획\s*세션|week\s*plan\s*session|plan\s*next\s*week/.test(text)) {
+    return { type: 'plan_week' };
+  }
+  if (/다음\s*주/.test(text) && /짜|계획|세션/.test(text)) return { type: 'plan_week' };
 
   if (/테마|시간\s*분배|밸런스|균형/.test(text) && /달|월|month/.test(text)) {
     return { type: 'theme_month' };

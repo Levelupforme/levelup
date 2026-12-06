@@ -108,5 +108,11 @@ export async function runGoogleExport(
     body && typeof body === 'object' && typeof (body as { exported?: unknown }).exported === 'number'
       ? (body as { exported: number }).exported
       : 0;
+
+  try {
+    await sync();
+  } catch {
+    return { ok: false, message: '내보냈지만 기기에 반영하지 못했어요.' };
+  }
   return { ok: true, exported };
 }

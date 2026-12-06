@@ -13,6 +13,9 @@ export type ScheduleItem = {
   endsAt: string;
   status: ScheduleStatus;
   completedAt: string | null;
+  /** Set after a successful Google Calendar export (idempotency). */
+  googleEventId?: string;
+  source?: 'google' | 'local';
 };
 
 export type CreateScheduleInput = {

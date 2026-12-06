@@ -55,3 +55,26 @@ export function buildExpoPushMessages(
     data: content.data,
   }));
 }
+
+const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+
+export async function sendExpoPushMessages(
+  messages: ExpoPushMessage[],
+  fetchImpl: typeof fetch = fetch,
+  accessToken: string | undefined = process.env.EXPO_ACCESS_TOKEN,
+): Promise<{ ok: true; sent: number } | { ok: false; error: 'empty' | 'push_failed' }> {
+  if (messages.length === 0) return { ok: false, error: 'empty' };
+  const headers: Record<string, string> = {
+    accept: 'application/json',
+    'accept-encoding': 'gzip, deflate',
+    'content-type': 'application/json',
+  };
+  if (accessToken) headers.authorization = `Bearer ${accessToken}`;
+  const res = await fetchImpl(EXPO_PUSH_URL, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(messages),
+  });
+  if (!res.ok) return { ok: false, error: 'push_failed' };
+  return { ok: true, sent: messages.length };
+}

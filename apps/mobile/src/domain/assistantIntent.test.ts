@@ -37,6 +37,13 @@ test('detects theme week/month intents', () => {
   assert.equal(parseAssistantIntent('어디에 시간 많이 썼어').type, 'theme_week');
 });
 
+test('detects plan session intents', () => {
+  assert.equal(parseAssistantIntent('주간 계획 열어줘').type, 'plan_week');
+  assert.equal(parseAssistantIntent('다음 주 계획 짜자').type, 'plan_week');
+  assert.equal(parseAssistantIntent('월간 계획').type, 'plan_month');
+  assert.equal(parseAssistantIntent('연간 계획 세션').type, 'plan_month');
+});
+
 test('falls back to help/unknown', () => {
   assert.equal(parseAssistantIntent('도움말').type, 'help');
   assert.equal(parseAssistantIntent('asdf qwer').type, 'unknown');

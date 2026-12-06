@@ -230,6 +230,7 @@ export type ExportableSchedule = {
   startsAt: string;
   endsAt: string;
   source?: string;
+  googleEventId?: string;
 };
 
 export function selectSchedulesForExport(schedules: unknown, nowISO: string): ExportableSchedule[] {
@@ -240,6 +241,7 @@ export function selectSchedulesForExport(schedules: unknown, nowISO: string): Ex
     if (!raw || typeof raw !== 'object') continue;
     const item = raw as Record<string, unknown>;
     if (item.source === 'google') continue;
+    if (typeof item.googleEventId === 'string' && item.googleEventId.length > 0) continue;
     if (typeof item.id !== 'string' || typeof item.title !== 'string') continue;
     if (typeof item.startsAt !== 'string' || typeof item.endsAt !== 'string') continue;
     if (Date.parse(item.endsAt) < now) continue;
@@ -252,6 +254,26 @@ export function selectSchedulesForExport(schedules: unknown, nowISO: string): Ex
     if (out.length >= MAX_EXPORT_EVENTS) break;
   }
   return out;
+}
+
+/** Stamp local schedules with googleEventId after a successful insert. */
+export function markSchedulesExported(
+  schedules: unknown,
+  stamps: Array<{ id: string; googleEventId: string }>,
+): { ok: true; schedules: unknown[] } | { ok: false } {
+  if (!Array.isArray(schedules)) return { ok: false };
+  const byId = new Map(stamps.map((s) => [s.id, s.googleEventId]));
+  return {
+    ok: true,
+    schedules: schedules.map((raw) => {
+      if (!raw || typeof raw !== 'object') return raw;
+      const item = raw as Record<string, unknown>;
+      if (typeof item.id !== 'string') return raw;
+      const googleEventId = byId.get(item.id);
+      if (!googleEventId) return raw;
+      return { ...item, googleEventId };
+    }),
+  };
 }
 
 export async function insertGoogleEvent(input: {
@@ -289,9 +311,12 @@ export async function exportSchedulesToGoogle(input: {
   schedules: unknown;
   nowISO: string;
   fetchImpl?: typeof fetch;
-}): Promise<{ ok: true; exported: number } | { ok: false; error: 'google_request_failed' }> {
+}): Promise<
+  | { ok: true; exported: number; stamps: Array<{ id: string; googleEventId: string }>; schedules: unknown[] }
+  | { ok: false; error: 'google_request_failed' | 'schedules_not_a_list' }
+> {
   const selected = selectSchedulesForExport(input.schedules, input.nowISO);
-  let exported = 0;
+  const stamps: Array<{ id: string; googleEventId: string }> = [];
   for (const event of selected) {
     const inserted = await insertGoogleEvent({
       accessToken: input.accessToken,
@@ -300,7 +325,9 @@ export async function exportSchedulesToGoogle(input: {
       fetchImpl: input.fetchImpl,
     });
     if (!inserted.ok) return inserted;
-    exported += 1;
+    stamps.push({ id: event.id, googleEventId: inserted.googleEventId });
   }
-  return { ok: true, exported };
+  const marked = markSchedulesExported(input.schedules, stamps);
+  if (!marked.ok) return { ok: false, error: 'schedules_not_a_list' };
+  return { ok: true, exported: stamps.length, stamps, schedules: marked.schedules };
 }

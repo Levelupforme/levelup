@@ -52,3 +52,11 @@ test('buildAssistantReply add_event includes confirm proposal', () => {
   assert.equal(reply.proposal?.title, '운동');
   assert.match(reply.text, /확인할까요|넣을까요/);
 });
+
+test('buildAssistantReply plan intents include navigate targets', () => {
+  const day = '2025-12-06';
+  const week = buildAssistantReply({ type: 'plan_week' }, { dayISO: day, items: [], reviews: [] });
+  assert.equal(week.navigate, '/plan/week');
+  const month = buildAssistantReply({ type: 'plan_month' }, { dayISO: day, items: [], reviews: [] });
+  assert.equal(month.navigate, '/plan/month');
+});

@@ -101,7 +101,7 @@ test('runGoogleImport reports when the imported schedules cannot be pulled', asy
   assert.deepEqual(result, { ok: false, message: '가져왔지만 기기에 반영하지 못했어요.' });
 });
 
-test('runGoogleExport syncs then posts export count', async () => {
+test('runGoogleExport syncs then posts export count then pulls stamps', async () => {
   const order: string[] = [];
   const result = await runGoogleExport(
     async () => {
@@ -113,7 +113,7 @@ test('runGoogleExport syncs then posts export count', async () => {
     },
   );
   assert.deepEqual(result, { ok: true, exported: 3 });
-  assert.deepEqual(order, ['sync', 'export']);
+  assert.deepEqual(order, ['sync', 'export', 'sync']);
 });
 
 test('runGoogleExport explains not linked', async () => {

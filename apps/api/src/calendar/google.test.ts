@@ -9,6 +9,7 @@ import {
   mergeGoogleSchedules,
   readGoogleConfig,
   refreshAccessToken,
+  markSchedulesExported,
   selectSchedulesForExport,
 } from './google.ts';
 
@@ -277,17 +278,35 @@ test('listUpcomingGoogleEvents reads the primary calendar for 14 days and follow
   assert.equal(new URL(calls[1]!).searchParams.get('pageToken'), 'p2');
 });
 
-test('selectSchedulesForExport skips google-sourced and past events', () => {
+test('selectSchedulesForExport skips google-sourced, already-exported, and past events', () => {
   const nowISO = '2026-12-06T00:00:00.000Z';
   const selected = selectSchedulesForExport(
     [
       { id: 'past', title: 'Old', startsAt: '2026-12-01T10:00:00.000Z', endsAt: '2026-12-01T11:00:00.000Z' },
       { id: 'g', title: 'G', startsAt: '2026-12-07T10:00:00.000Z', endsAt: '2026-12-07T11:00:00.000Z', source: 'google' },
+      {
+        id: 'done',
+        title: 'Done',
+        startsAt: '2026-12-07T10:00:00.000Z',
+        endsAt: '2026-12-07T11:00:00.000Z',
+        googleEventId: 'gcal_1',
+      },
       { id: 'local', title: 'Gym', startsAt: '2026-12-07T07:00:00.000Z', endsAt: '2026-12-07T08:00:00.000Z' },
     ],
     nowISO,
   );
   assert.deepEqual(selected.map((s) => s.id), ['local']);
+});
+
+test('markSchedulesExported stamps googleEventId on matching ids', () => {
+  const marked = markSchedulesExported(
+    [{ id: 'local', title: 'Gym' }, { id: 'other', title: 'X' }],
+    [{ id: 'local', googleEventId: 'evt_9' }],
+  );
+  assert.equal(marked.ok, true);
+  if (!marked.ok) return;
+  assert.equal((marked.schedules[0] as { googleEventId?: string }).googleEventId, 'evt_9');
+  assert.equal((marked.schedules[1] as { googleEventId?: string }).googleEventId, undefined);
 });
 
 test('listUpcomingGoogleEvents encodes a calendar id and fails closed on a Google error', async () => {
