@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { THEME_META, normalizeTheme, type LifeTheme } from '../domain/lifeTheme';
 import { ScheduleItem } from '../domain/schedule';
 import { colors, radii, shadows } from '../theme/tokens';
 
@@ -31,7 +32,13 @@ export function WeekStrip({ items, onSelect, selectedDayISO }: WeekStripProps) {
   const weekStart = new Date(selected);
   weekStart.setDate(selected.getDate() - selected.getDay());
 
-  const itemDays = new Set(items.map(itemDayISO));
+  const themeByDay = new Map<string, LifeTheme>();
+  for (const item of items) {
+    const key = itemDayISO(item);
+    if (themeByDay.has(key)) continue;
+    themeByDay.set(key, normalizeTheme(item.category));
+  }
+
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(weekStart);
     date.setDate(weekStart.getDate() + index);
@@ -43,7 +50,9 @@ export function WeekStrip({ items, onSelect, selectedDayISO }: WeekStripProps) {
       {days.map((day) => {
         const dayISO = localDayISO(day);
         const active = dayISO === selectedDayISO;
-        const hasItem = itemDays.has(dayISO);
+        const theme = themeByDay.get(dayISO);
+        const hasItem = !!theme;
+        const dotColor = theme ? THEME_META[theme].color : undefined;
 
         return (
           <Pressable
@@ -57,7 +66,14 @@ export function WeekStrip({ items, onSelect, selectedDayISO }: WeekStripProps) {
             <View style={[styles.dateBubble, active && styles.dateBubbleActive]}>
               <Text style={[styles.dateText, active && styles.dateTextActive]}>{day.getDate()}</Text>
             </View>
-            <View style={[styles.dot, hasItem && styles.dotFilled, active && styles.dotActive]} />
+            <View
+              style={[
+                styles.dot,
+                hasItem && styles.dotFilled,
+                hasItem && dotColor ? { backgroundColor: dotColor } : null,
+                active && styles.dotActive,
+              ]}
+            />
           </Pressable>
         );
       })}

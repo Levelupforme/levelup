@@ -53,6 +53,24 @@ test('buildAssistantReply add_event includes confirm proposal', () => {
   assert.match(reply.text, /확인할까요|넣을까요/);
 });
 
+test('buildAssistantReply add_event warns on conflicts', () => {
+  const day = '2025-12-06';
+  const items = [
+    createScheduleItem({
+      title: 'Dinner',
+      kind: 'event',
+      category: 'bond',
+      startsAt: at(day, 19),
+      endsAt: at(day, 20),
+    }),
+  ];
+  const reply = buildAssistantReply(
+    { type: 'add_event', title: '운동', hour: 19, minute: 0 },
+    { dayISO: day, items, reviews: [] },
+  );
+  assert.match(reply.text, /겹쳐|주의/);
+});
+
 test('buildAssistantReply plan intents include navigate targets', () => {
   const day = '2025-12-06';
   const week = buildAssistantReply({ type: 'plan_week' }, { dayISO: day, items: [], reviews: [] });

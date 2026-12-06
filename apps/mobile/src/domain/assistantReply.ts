@@ -2,6 +2,7 @@ import type { ScheduleItem } from './schedule.ts';
 import type { AssistantIntent } from './assistantIntent.ts';
 import { classifyTheme, type LifeTheme } from './lifeTheme.ts';
 import type { DailyReview } from './review.ts';
+import { findConflicts, summarizeConflicts } from './scheduleConflict.ts';
 import { explainThemeBalance, themeMinutesForMonth, themeMinutesForWeek } from './themeTime.ts';
 import { weekStartMondayISO, formatDayISO, parseDayParts } from './weeklyCheck.ts';
 
@@ -135,8 +136,10 @@ export function buildAssistantReply(intent: AssistantIntent, ctx: AssistantConte
     case 'add_event': {
       const startsAt = localISOAt(ctx.dayISO, intent.hour, intent.minute);
       const endsAt = new Date(new Date(startsAt).getTime() + 60 * 60_000).toISOString();
+      const conflicts = findConflicts(ctx.items, { startsAt, endsAt });
+      const conflictNote = conflicts.length > 0 ? `\n주의: ${summarizeConflicts(conflicts)}` : '';
       return {
-        text: `${intent.hour}:${String(intent.minute).padStart(2, '0')}에 "${intent.title}"을(를) 넣을까요? 확인하면 캘린더에 추가해요.`,
+        text: `${intent.hour}:${String(intent.minute).padStart(2, '0')}에 "${intent.title}"을(를) 넣을까요? 확인하면 캘린더에 추가해요.${conflictNote}`,
         proposal: {
           title: intent.title,
           startsAt,
