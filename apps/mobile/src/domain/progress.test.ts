@@ -11,7 +11,7 @@ test('todayProgress computes rate from completed over total', () => {
   const a = createScheduleItem({
     title: 'A',
     kind: 'event',
-    category: 'personal',
+    category: 'life',
     startsAt: '2026-12-06T08:00:00.000Z',
     endsAt: '2026-12-06T09:00:00.000Z',
   });
@@ -19,7 +19,7 @@ test('todayProgress computes rate from completed over total', () => {
     ...createScheduleItem({
       title: 'B',
       kind: 'event',
-      category: 'work',
+      category: 'mind',
       startsAt: '2026-12-06T10:00:00.000Z',
       endsAt: '2026-12-06T11:00:00.000Z',
     }),
@@ -37,7 +37,7 @@ test('todayProgress excludes skipped items from the rate denominator', () => {
     ...createScheduleItem({
       title: 'Skip',
       kind: 'event',
-      category: 'personal',
+      category: 'life',
       startsAt: '2026-12-06T08:00:00.000Z',
       endsAt: '2026-12-06T09:00:00.000Z',
     }),
@@ -47,7 +47,7 @@ test('todayProgress excludes skipped items from the rate denominator', () => {
     ...createScheduleItem({
       title: 'Done',
       kind: 'event',
-      category: 'work',
+      category: 'mind',
       startsAt: '2026-12-06T10:00:00.000Z',
       endsAt: '2026-12-06T11:00:00.000Z',
     }),

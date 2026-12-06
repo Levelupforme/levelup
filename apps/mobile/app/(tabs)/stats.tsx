@@ -9,11 +9,14 @@ import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { UnlockList } from '@/src/components/UnlockList';
 import { XpBar } from '@/src/components/XpBar';
+import { ThemeBalanceCard } from '@/src/components/ThemeBalanceCard';
 import { badgeLabel } from '@/src/domain/badges';
+import { explainThemeBalance, themeMinutesForMonth, themeMinutesForWeek } from '@/src/domain/themeTime';
 import { BOND_WEEKLY_CHECK, POINTS_WEEKLY_CHECK, XP_WEEKLY_CHECK } from '@/src/domain/xp';
 import { isSunday, parseDayParts, weekStartMondayISO } from '@/src/domain/weeklyCheck';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useReview } from '@/src/state/ReviewContext';
+import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii } from '@/src/theme/tokens';
 
 function localDayISO(d = new Date()): string {
@@ -43,6 +46,7 @@ function failureMessage(reason?: string) {
 export default function StatsScreen() {
   const { level, profile, ready: progressReady, xpProgress } = useProgress();
   const { ready, state, submitWeeklyCheck } = useReview();
+  const { items } = useSchedule();
   const [weeklyMemo, setWeeklyMemo] = useState('');
   const [weeklyError, setWeeklyError] = useState('');
   const [savingWeekly, setSavingWeekly] = useState(false);
@@ -54,6 +58,9 @@ export default function StatsScreen() {
   const todayISO = localDayISO();
   const sunday = isSunday(todayISO);
   const weekStart = weekStartMondayISO(todayISO);
+  const weekThemes = useMemo(() => themeMinutesForWeek(items, todayISO), [items, todayISO]);
+  const monthThemes = useMemo(() => themeMinutesForMonth(items, todayISO), [items, todayISO]);
+  const weekExplain = useMemo(() => explainThemeBalance(weekThemes, '이번 주'), [weekThemes]);
   const weekly = state.weeklyChecks.find((check) => check.weekStartISO === weekStart);
   const latestReview = useMemo(
     () => [...state.reviews].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0],
@@ -146,6 +153,13 @@ export default function StatsScreen() {
             <Text style={styles.meta}>{`유착도 ${profile.bond}`}</Text>
           </View>
         </SoftCard>
+
+        <ThemeBalanceCard
+          title="이번 주 테마 시간"
+          map={weekThemes}
+          footnote={weekExplain.split('\n\n')[1]}
+        />
+        <ThemeBalanceCard title="이번 달 테마 시간" map={monthThemes} />
 
         <SoftCard style={styles.card}>
           <Text style={styles.cardTitle}>퀘스트</Text>

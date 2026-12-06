@@ -15,7 +15,7 @@ test('findEveningSlots skips busy hours', () => {
     createScheduleItem({
       title: 'Dinner',
       kind: 'event',
-      category: 'personal',
+      category: 'life',
       startsAt: at(day, 19),
       endsAt: at(day, 20),
     }),
@@ -33,7 +33,7 @@ test('buildAssistantReply lists today items', () => {
     createScheduleItem({
       title: 'Gym',
       kind: 'event',
-      category: 'personal',
+      category: 'life',
       startsAt: at(day, 7),
       endsAt: at(day, 8),
     }),

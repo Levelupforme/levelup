@@ -1,5 +1,7 @@
+import { classifyTheme, normalizeTheme, type LifeTheme } from './lifeTheme.ts';
+
 export type ScheduleKind = 'event' | 'task';
-export type ScheduleCategory = 'personal' | 'work';
+export type ScheduleCategory = LifeTheme;
 export type ScheduleStatus = 'pending' | 'in_progress' | 'completed' | 'partial' | 'missed' | 'skipped';
 
 export type ScheduleItem = {
@@ -16,7 +18,7 @@ export type ScheduleItem = {
 export type CreateScheduleInput = {
   title: string;
   kind: ScheduleKind;
-  category: ScheduleCategory;
+  category?: ScheduleCategory;
   startsAt: string;
   endsAt: string;
 };
@@ -34,11 +36,12 @@ function dayKeyFromInstant(iso: string): string {
 }
 
 export function createScheduleItem(input: CreateScheduleInput): ScheduleItem {
+  const title = input.title.trim();
   return {
     id: newId(),
-    title: input.title.trim(),
+    title,
     kind: input.kind,
-    category: input.category,
+    category: input.category ? normalizeTheme(input.category) : classifyTheme(title),
     startsAt: input.startsAt,
     endsAt: input.endsAt,
     status: 'pending',

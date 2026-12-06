@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ScheduleCategory, ScheduleKind } from '@/src/domain/schedule';
+import { LIFE_THEMES, classifyTheme, themeLabel, type LifeTheme } from '@/src/domain/lifeTheme';
+import { ScheduleKind } from '@/src/domain/schedule';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
 
@@ -22,10 +23,10 @@ const kindOptions: { label: string; value: ScheduleKind }[] = [
   { label: '할 일', value: 'task' },
 ];
 
-const categoryOptions: { label: string; value: ScheduleCategory }[] = [
-  { label: 'Personal', value: 'personal' },
-  { label: 'Work', value: 'work' },
-];
+const categoryOptions: { label: string; value: LifeTheme }[] = LIFE_THEMES.map((value) => ({
+  label: themeLabel(value),
+  value,
+}));
 
 function minutesFromTime(value: string) {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
@@ -57,13 +58,19 @@ export default function AddScheduleScreen() {
   const targetDay = isDayISO(dayParam) ? dayParam : localDayISO();
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<ScheduleKind>('event');
-  const [category, setCategory] = useState<ScheduleCategory>('personal');
+  const [category, setCategory] = useState<LifeTheme>('life');
+  const [themeLocked, setThemeLocked] = useState(false);
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const canSave = useMemo(() => title.trim().length > 0 && !saving, [title, saving]);
+
+  function onTitleChange(next: string) {
+    setTitle(next);
+    if (!themeLocked) setCategory(classifyTheme(next));
+  }
 
   async function handleSave() {
     if (savingRef.current) return;
@@ -122,7 +129,7 @@ export default function AddScheduleScreen() {
               <Text style={styles.label}>제목</Text>
               <TextInput
                 autoFocus
-                onChangeText={setTitle}
+                onChangeText={onTitleChange}
                 placeholder="예: 아침 운동"
                 placeholderTextColor={colors.textMuted}
                 style={styles.input}
@@ -150,15 +157,18 @@ export default function AddScheduleScreen() {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>카테고리</Text>
-              <View style={styles.segmentRow}>
+              <Text style={styles.label}>테마 {themeLocked ? '' : '(제목으로 자동 판정)'}</Text>
+              <View style={[styles.segmentRow, styles.themeWrap]}>
                 {categoryOptions.map((option) => (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ selected: category === option.value }}
                     key={option.value}
-                    onPress={() => setCategory(option.value)}
-                    style={[styles.segment, category === option.value && styles.segmentActive]}
+                    onPress={() => {
+                      setThemeLocked(true);
+                      setCategory(option.value);
+                    }}
+                    style={[styles.segment, styles.themeChip, category === option.value && styles.segmentActive]}
                   >
                     <Text style={[styles.segmentText, category === option.value && styles.segmentTextActive]}>
                       {option.label}
@@ -276,6 +286,15 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     flexDirection: 'row',
     padding: 5,
+  },
+  themeWrap: {
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  themeChip: {
+    flexGrow: 0,
+    minWidth: 56,
+    paddingHorizontal: 10,
   },
   segment: {
     alignItems: 'center',

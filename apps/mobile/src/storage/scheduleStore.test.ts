@@ -8,7 +8,7 @@ test('memory repository round-trips items', async () => {
   const item = createScheduleItem({
     title: 'Lunch',
     kind: 'event',
-    category: 'personal',
+    category: 'life',
     startsAt: '2026-12-06T12:00:00.000Z',
     endsAt: '2026-12-06T13:00:00.000Z',
   });

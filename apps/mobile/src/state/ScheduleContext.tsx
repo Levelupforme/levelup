@@ -36,21 +36,18 @@ function sampleDayItems(dayISO: string): ScheduleItem[] {
     createScheduleItem({
       title: 'Gym',
       kind: 'event',
-      category: 'personal',
       startsAt: localISOAt(dayISO, 7, 0),
       endsAt: localISOAt(dayISO, 8, 0),
     }),
     createScheduleItem({
       title: 'Breakfast',
       kind: 'event',
-      category: 'personal',
       startsAt: localISOAt(dayISO, 8, 30),
       endsAt: localISOAt(dayISO, 9, 0),
     }),
     createScheduleItem({
       title: 'Meeting notes',
       kind: 'task',
-      category: 'work',
       startsAt: localISOAt(dayISO, 14, 0),
       endsAt: localISOAt(dayISO, 15, 0),
     }),

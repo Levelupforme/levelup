@@ -14,7 +14,7 @@ function item(
     ...createScheduleItem({
       title,
       kind: 'event',
-      category: 'personal',
+      category: 'life',
       startsAt,
       endsAt: startsAt,
     }),

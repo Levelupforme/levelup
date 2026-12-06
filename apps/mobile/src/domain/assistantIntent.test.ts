@@ -31,6 +31,12 @@ test('detects add event with title and hour', () => {
   assert.match(intent.title, /운동/);
 });
 
+test('detects theme week/month intents', () => {
+  assert.equal(parseAssistantIntent('이번 주 테마 어때?').type, 'theme_week');
+  assert.equal(parseAssistantIntent('이번 달 시간 분배').type, 'theme_month');
+  assert.equal(parseAssistantIntent('어디에 시간 많이 썼어').type, 'theme_week');
+});
+
 test('falls back to help/unknown', () => {
   assert.equal(parseAssistantIntent('도움말').type, 'help');
   assert.equal(parseAssistantIntent('asdf qwer').type, 'unknown');

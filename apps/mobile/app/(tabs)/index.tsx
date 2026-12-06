@@ -9,7 +9,8 @@ import { ScheduleRow } from '@/src/components/ScheduleRow';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { WidgetCard } from '@/src/components/WidgetCard';
-import { ScheduleCategory, schedulesForDay } from '@/src/domain/schedule';
+import { LIFE_THEMES, themeLabel, type LifeTheme } from '@/src/domain/lifeTheme';
+import { schedulesForDay } from '@/src/domain/schedule';
 import { todayProgress } from '@/src/domain/progress';
 import { buildWidgetSnapshot } from '@/src/domain/widgetSnapshot';
 import { useProgress } from '@/src/state/ProgressContext';
@@ -17,12 +18,11 @@ import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
 
-type ChipValue = 'all' | ScheduleCategory;
+type ChipValue = 'all' | LifeTheme;
 
 const chips: { label: string; value: ChipValue }[] = [
   { label: '전체', value: 'all' },
-  { label: 'Personal', value: 'personal' },
-  { label: 'Work', value: 'work' },
+  ...LIFE_THEMES.map((value) => ({ label: themeLabel(value), value })),
 ];
 
 const weekdayNames = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];

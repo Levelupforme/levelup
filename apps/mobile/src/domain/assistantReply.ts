@@ -1,13 +1,15 @@
 import type { ScheduleItem } from './schedule.ts';
 import type { AssistantIntent } from './assistantIntent.ts';
+import { classifyTheme, type LifeTheme } from './lifeTheme.ts';
 import type { DailyReview } from './review.ts';
+import { explainThemeBalance, themeMinutesForMonth, themeMinutesForWeek } from './themeTime.ts';
 import { weekStartMondayISO, formatDayISO, parseDayParts } from './weeklyCheck.ts';
 
 export type AssistantProposal = {
   title: string;
   startsAt: string;
   endsAt: string;
-  category: 'personal' | 'work';
+  category: LifeTheme;
   kind: 'event' | 'task';
 };
 
@@ -95,6 +97,10 @@ export function buildAssistantReply(intent: AssistantIntent, ctx: AssistantConte
       }
       return { text: `이번 주 일정 요약\n${lines.join('\n')}` };
     }
+    case 'theme_week':
+      return { text: explainThemeBalance(themeMinutesForWeek(ctx.items, ctx.dayISO), '이번 주') };
+    case 'theme_month':
+      return { text: explainThemeBalance(themeMinutesForMonth(ctx.items, ctx.dayISO), '이번 달') };
     case 'review_summary': {
       const latest = [...ctx.reviews].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
       if (!latest) return { text: '아직 회고가 없어요. 통계 탭에서 오늘 회고를 남겨 보세요.' };
@@ -122,14 +128,14 @@ export function buildAssistantReply(intent: AssistantIntent, ctx: AssistantConte
           title: intent.title,
           startsAt,
           endsAt,
-          category: 'personal',
+          category: classifyTheme(intent.title),
           kind: 'event',
         },
       };
     }
     case 'help':
       return {
-        text: '이렇게 물어보세요.\n· 오늘 일정\n· 이번 주 일정\n· 회고 요약\n· 빈 시간 찾아줘\n· 저녁 7시에 운동 넣어줘',
+        text: '이렇게 물어보세요.\n· 오늘 일정\n· 이번 주 일정\n· 이번 주 테마\n· 이번 달 시간\n· 회고 요약\n· 빈 시간 찾아줘\n· 저녁 7시에 운동 넣어줘',
       };
     default:
       return {

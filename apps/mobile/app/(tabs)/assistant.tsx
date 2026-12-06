@@ -46,7 +46,7 @@ export default function AssistantScreen() {
     {
       id: 'welcome',
       role: 'bot',
-      text: '오늘 일정·회고·빈 시간을 물어보거나, "저녁 7시에 운동 넣어줘"처럼 제안해 보세요. 일정 추가는 확인 후에만 반영해요.',
+      text: '오늘 일정·회고·빈 시간·테마 통계를 물어보세요. 예: "이번 주 테마", "이번 달 시간", "저녁 7시에 운동 넣어줘". 일정 추가는 확인 후에만 반영해요.',
     },
   ]);
   const scrollRef = useRef<ScrollView>(null);

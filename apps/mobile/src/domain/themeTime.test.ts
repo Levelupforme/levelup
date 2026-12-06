@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { createScheduleItem } from './schedule.ts';
+import {
+  explainThemeBalance,
+  themeMinutesForDay,
+  themeMinutesForWeek,
+  totalMinutes,
+} from './themeTime.ts';
+
+function at(day: string, hour: number, minute = 0): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d, hour, minute, 0, 0).toISOString();
+}
+
+test('themeMinutesForDay sums durations by classified category', () => {
+  const day = '2025-12-08';
+  const items = [
+    createScheduleItem({
+      title: '헬스',
+      kind: 'event',
+      category: 'body',
+      startsAt: at(day, 7),
+      endsAt: at(day, 8),
+    }),
+    createScheduleItem({
+      title: '미팅',
+      kind: 'event',
+      category: 'mind',
+      startsAt: at(day, 10),
+      endsAt: at(day, 11, 30),
+    }),
+  ];
+  const map = themeMinutesForDay(items, day);
+  assert.equal(map.body, 60);
+  assert.equal(map.mind, 90);
+  assert.equal(totalMinutes(map), 150);
+});
+
+test('themeMinutesForWeek spans Monday week and explainThemeBalance talks', () => {
+  // 2025-12-08 is Monday
+  const items = [
+    createScheduleItem({
+      title: '산책',
+      kind: 'event',
+      category: 'body',
+      startsAt: at('2025-12-08', 18),
+      endsAt: at('2025-12-08', 19),
+    }),
+    createScheduleItem({
+      title: '코딩',
+      kind: 'event',
+      category: 'mind',
+      startsAt: at('2025-12-10', 9),
+      endsAt: at('2025-12-10', 12),
+    }),
+  ];
+  const week = themeMinutesForWeek(items, '2025-12-10');
+  assert.equal(week.body, 60);
+  assert.equal(week.mind, 180);
+  const text = explainThemeBalance(week, '이번 주');
+  assert.match(text, /머리/);
+  assert.match(text, /몸/);
+});

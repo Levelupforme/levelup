@@ -6,7 +6,7 @@ test('createScheduleItem assigns id and pending status', () => {
   const item = createScheduleItem({
     title: 'Gym',
     kind: 'event',
-    category: 'personal',
+    category: 'life',
     startsAt: '2026-12-06T07:30:00.000Z',
     endsAt: '2026-12-06T08:30:00.000Z',
   });
@@ -19,14 +19,14 @@ test('schedulesForDay filters by local calendar day of startsAt', () => {
   const a = createScheduleItem({
     title: 'A',
     kind: 'event',
-    category: 'work',
+    category: 'mind',
     startsAt: '2026-12-06T01:00:00.000Z',
     endsAt: '2026-12-06T02:00:00.000Z',
   });
   const b = createScheduleItem({
     title: 'B',
     kind: 'task',
-    category: 'personal',
+    category: 'life',
     startsAt: '2026-12-07T01:00:00.000Z',
     endsAt: '2026-12-07T02:00:00.000Z',
   });
@@ -39,7 +39,7 @@ test('toggleComplete flips pending to completed', () => {
   const item = createScheduleItem({
     title: 'Notes',
     kind: 'task',
-    category: 'work',
+    category: 'mind',
     startsAt: '2026-12-06T10:00:00.000Z',
     endsAt: '2026-12-06T10:30:00.000Z',
   });
@@ -52,7 +52,7 @@ test('toggleComplete sets completedAt and clears it on undo', () => {
   const item = createScheduleItem({
     title: 'Notes',
     kind: 'task',
-    category: 'work',
+    category: 'mind',
     startsAt: '2026-12-06T10:00:00.000Z',
     endsAt: '2026-12-06T10:30:00.000Z',
   });

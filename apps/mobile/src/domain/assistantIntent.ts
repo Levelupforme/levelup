@@ -3,6 +3,8 @@ export type AssistantIntent =
   | { type: 'week' }
   | { type: 'review_summary' }
   | { type: 'suggest_slot' }
+  | { type: 'theme_week' }
+  | { type: 'theme_month' }
   | { type: 'add_event'; title: string; hour: number; minute: number }
   | { type: 'help' }
   | { type: 'unknown' };
@@ -24,7 +26,6 @@ function parseKoreanHour(text: string): { hour: number; minute: number } | null 
     } else if (/저녁|밤/.test(text) && hour < 12) {
       hour += 12;
     } else if (hour <= 7 && /넣어|추가|일정/.test(text)) {
-      // bare "7시" in scheduling often means evening
       hour += 12;
     }
     if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) return { hour, minute };
@@ -51,6 +52,15 @@ export function parseAssistantIntent(raw: string): AssistantIntent {
   if (!text) return { type: 'unknown' };
 
   if (/도움|help|명령어|뭐 할 수/.test(text)) return { type: 'help' };
+
+  if (/테마|시간\s*분배|밸런스|균형/.test(text) && /달|월|month/.test(text)) {
+    return { type: 'theme_month' };
+  }
+  if (/테마|시간\s*분배|밸런스|균형|어디에\s*시간/.test(text)) {
+    return { type: 'theme_week' };
+  }
+  if (/이번\s*달/.test(text) && /시간|테마|통계/.test(text)) return { type: 'theme_month' };
+  if (/이번\s*주/.test(text) && /시간|테마|통계/.test(text)) return { type: 'theme_week' };
 
   if (/회고|review/.test(text) && /요약|summary|정리/.test(text)) {
     return { type: 'review_summary' };
