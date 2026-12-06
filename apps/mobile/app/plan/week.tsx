@@ -22,6 +22,7 @@ import {
   type PlanDraft,
 } from '@/src/domain/planSession';
 import { schedulesForDay } from '@/src/domain/schedule';
+import { findConflicts, summarizeConflicts } from '@/src/domain/scheduleConflict';
 import { parseDayParts } from '@/src/domain/weeklyCheck';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
@@ -50,6 +51,7 @@ export default function WeeklyPlanScreen() {
   const unlocked = canOpenWeeklyPlan(level);
   const [drafts, setDrafts] = useState<PlanDraft[]>(() => [emptyDraft(range.start)]);
   const [error, setError] = useState('');
+  const [forceConflict, setForceConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
 
@@ -73,6 +75,12 @@ export default function WeeklyPlanScreen() {
       setError(parsed.error);
       return;
     }
+    const conflicts = parsed.inputs.flatMap((input) => findConflicts(items, input));
+    if (conflicts.length > 0 && !forceConflict) {
+      setError(`${summarizeConflicts(conflicts)} 한 번 더 누르면 그대로 저장해요.`);
+      setForceConflict(true);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError('');
@@ -82,6 +90,7 @@ export default function WeeklyPlanScreen() {
     } catch {
       savingRef.current = false;
       setSaving(false);
+      setForceConflict(false);
       setError('저장에 실패했어요. 다시 시도해 주세요.');
     }
   }

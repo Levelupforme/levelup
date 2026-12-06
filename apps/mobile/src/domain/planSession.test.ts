@@ -10,6 +10,7 @@ import {
   monthRangeContaining,
   nextWeekRangeFrom,
   validatePlanDraft,
+  suggestedMonthDays,
   yearRangeContaining,
 } from './planSession.ts';
 
@@ -47,6 +48,11 @@ test('month and year ranges', () => {
     end: '2026-12-31',
     year: 2026,
   });
+});
+
+test('suggestedMonthDays returns 1st, 15th, last', () => {
+  assert.deepEqual(suggestedMonthDays('2026-12-06'), ['2026-12-01', '2026-12-15', '2026-12-31']);
+  assert.deepEqual(suggestedMonthDays('2026-02-10'), ['2026-02-01', '2026-02-15', '2026-02-28']);
 });
 
 test('validatePlanDraft rejects bad times and empty title', () => {

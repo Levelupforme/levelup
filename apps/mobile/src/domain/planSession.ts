@@ -54,6 +54,13 @@ export function yearRangeContaining(dayISO: string): { start: string; end: strin
   };
 }
 
+/** Handy month milestone dates: 1st, 15th, last day (deduped). */
+export function suggestedMonthDays(dayISO: string): string[] {
+  const { start, end, year, month } = monthRangeContaining(dayISO);
+  const mid = formatDayISO(new Date(year, month - 1, 15));
+  return [...new Set([start, mid, end])];
+}
+
 function minutesFromTime(value: string): number | null {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
   if (!match) return null;

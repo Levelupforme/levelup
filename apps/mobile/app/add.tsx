@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LIFE_THEMES, classifyTheme, themeLabel, type LifeTheme } from '@/src/domain/lifeTheme';
 import { ScheduleKind } from '@/src/domain/schedule';
+import { findConflicts, summarizeConflicts } from '@/src/domain/scheduleConflict';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
 
@@ -52,7 +53,7 @@ function isDayISO(value: unknown): value is string {
 }
 
 export default function AddScheduleScreen() {
-  const { add } = useSchedule();
+  const { add, items } = useSchedule();
   const params = useLocalSearchParams<{ day?: string | string[] }>();
   const dayParam = Array.isArray(params.day) ? params.day[0] : params.day;
   const targetDay = isDayISO(dayParam) ? dayParam : localDayISO();
@@ -63,12 +64,23 @@ export default function AddScheduleScreen() {
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
   const [error, setError] = useState('');
+  const [forceConflict, setForceConflict] = useState(false);
+
+  function setStartSafe(value: string) {
+    setForceConflict(false);
+    setStart(value);
+  }
+  function setEndSafe(value: string) {
+    setForceConflict(false);
+    setEnd(value);
+  }
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const canSave = useMemo(() => title.trim().length > 0 && !saving, [title, saving]);
 
   function onTitleChange(next: string) {
     setTitle(next);
+    setForceConflict(false);
     if (!themeLocked) setCategory(classifyTheme(next));
   }
 
@@ -94,6 +106,15 @@ export default function AddScheduleScreen() {
       return;
     }
 
+    const startsAt = dateForTime(targetDay, start).toISOString();
+    const endsAt = dateForTime(targetDay, end).toISOString();
+    const conflicts = findConflicts(items, { startsAt, endsAt });
+    if (conflicts.length > 0 && !forceConflict) {
+      setError(`${summarizeConflicts(conflicts)} 한 번 더 누르면 그대로 저장해요.`);
+      setForceConflict(true);
+      return;
+    }
+
     setError('');
     savingRef.current = true;
     setSaving(true);
@@ -102,13 +123,14 @@ export default function AddScheduleScreen() {
         title: trimmedTitle,
         kind,
         category,
-        startsAt: dateForTime(targetDay, start).toISOString(),
-        endsAt: dateForTime(targetDay, end).toISOString(),
+        startsAt,
+        endsAt,
       });
       router.back();
     } catch {
       savingRef.current = false;
       setSaving(false);
+      setForceConflict(false);
       setError('저장에 실패했어요. 다시 시도해 주세요.');
     }
   }
@@ -183,7 +205,7 @@ export default function AddScheduleScreen() {
                 <Text style={styles.label}>시작</Text>
                 <TextInput
                   inputMode="numeric"
-                  onChangeText={setStart}
+                  onChangeText={setStartSafe}
                   placeholder="09:00"
                   placeholderTextColor={colors.textMuted}
                   style={styles.input}
@@ -194,7 +216,7 @@ export default function AddScheduleScreen() {
                 <Text style={styles.label}>종료</Text>
                 <TextInput
                   inputMode="numeric"
-                  onChangeText={setEnd}
+                  onChangeText={setEndSafe}
                   placeholder="10:00"
                   placeholderTextColor={colors.textMuted}
                   style={styles.input}

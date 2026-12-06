@@ -18,6 +18,7 @@ import {
   draftsToCreateInputs,
   emptyDraft,
   monthRangeContaining,
+  suggestedMonthDays,
   yearRangeContaining,
   type PlanDraft,
 } from '@/src/domain/planSession';
@@ -36,6 +37,7 @@ export default function MonthYearPlanScreen() {
   const todayISO = localDayISO();
   const month = useMemo(() => monthRangeContaining(todayISO), [todayISO]);
   const year = useMemo(() => yearRangeContaining(todayISO), [todayISO]);
+  const monthDayChips = useMemo(() => suggestedMonthDays(todayISO), [todayISO]);
   const { level } = useProgress();
   const { addMany, ready } = useSchedule();
   const unlocked = canOpenMonthPlan(level);
@@ -84,17 +86,35 @@ export default function MonthYearPlanScreen() {
     onRemove,
     canRemove,
     title,
+    dayChips,
   }: {
     draft: PlanDraft;
     onChange: (patch: Partial<PlanDraft>) => void;
     onRemove?: () => void;
     canRemove?: boolean;
     title: string;
+    dayChips?: string[];
   }) {
     return (
       <SoftCard style={styles.card}>
         <Text style={styles.cardTitle}>{title}</Text>
         <Text style={styles.label}>날짜</Text>
+        {dayChips && dayChips.length > 0 ? (
+          <View style={styles.dayChips}>
+            {dayChips.map((day) => {
+              const active = draft.dayISO === day;
+              return (
+                <Pressable
+                  key={`${title}-${day}`}
+                  onPress={() => onChange({ dayISO: day })}
+                  style={[styles.dayChip, active && styles.dayChipActive]}
+                >
+                  <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>{day.slice(5)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
         <TextInput
           onChangeText={(v) => onChange({ dayISO: v.trim() })}
           placeholderTextColor={colors.textMuted}
@@ -164,6 +184,7 @@ export default function MonthYearPlanScreen() {
                   key={`m-${index}`}
                   title={`월간 ${index + 1}`}
                   draft={draft}
+                  dayChips={monthDayChips}
                   canRemove={monthDrafts.length > 1}
                   onChange={(patch) => updateMonth(index, patch)}
                   onRemove={() => setMonthDrafts((prev) => prev.filter((_, i) => i !== index))}
@@ -233,6 +254,16 @@ const styles = StyleSheet.create({
   },
   timeRow: { flexDirection: 'row', gap: 10 },
   timeField: { flex: 1, gap: 4 },
+  dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  dayChip: {
+    backgroundColor: colors.background,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  dayChipActive: { backgroundColor: colors.chipActive },
+  dayChipText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
+  dayChipTextActive: { color: colors.card },
   muted: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
   error: { color: colors.danger, fontSize: 13, fontWeight: '700' },
   primaryBtn: {
