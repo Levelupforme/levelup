@@ -68,6 +68,8 @@ function RootLayoutNav() {
                   <Stack.Screen name="quest/[id]" options={{ title: '퀘스트' }} />
                   <Stack.Screen name="friends/index" options={{ title: '친구' }} />
                   <Stack.Screen name="friends/[code]" options={{ title: '친구 프로필' }} />
+                  <Stack.Screen name="codex" options={{ title: '도감' }} />
+                  <Stack.Screen name="profile" options={{ presentation: 'modal', title: '프로필' }} />
                 </Stack>
               </ThemeProvider>
             </FriendProvider>

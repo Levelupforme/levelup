@@ -285,6 +285,13 @@ export default function StatsScreen() {
               ))}
             </View>
           )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/codex')}
+            style={({ pressed }) => [styles.linkButton, pressed && styles.linkPressed]}
+          >
+            <Text style={styles.linkText}>도감 열기</Text>
+          </Pressable>
         </SoftCard>
 
         <SoftCard style={styles.card}>

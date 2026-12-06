@@ -8,8 +8,10 @@ import { ProgressRing } from '@/src/components/ProgressRing';
 import { ScheduleRow } from '@/src/components/ScheduleRow';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
+import { WidgetCard } from '@/src/components/WidgetCard';
 import { ScheduleCategory, schedulesForDay } from '@/src/domain/schedule';
 import { todayProgress } from '@/src/domain/progress';
+import { buildWidgetSnapshot } from '@/src/domain/widgetSnapshot';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
@@ -63,6 +65,16 @@ export default function HomeScreen() {
     [selectedChip, todayItems],
   );
   const progress = useMemo(() => todayProgress(items, todayISO), [items, todayISO]);
+  const widget = useMemo(
+    () =>
+      buildWidgetSnapshot({
+        displayName: profile.displayName,
+        level,
+        remaining: progress.left,
+        condition,
+      }),
+    [condition, level, profile.displayName, progress.left],
+  );
 
   const onToggle = async (id: string) => {
     const updated = await toggle(id);
@@ -78,18 +90,27 @@ export default function HomeScreen() {
           <View style={styles.headerCopy}>
             <Text style={styles.dateLabel}>{todayLabel()}</Text>
             <Text style={styles.greeting}>
-              {greetingByHour()}, 친구 👋
+              {greetingByHour()}, {profile.displayName || '친구'} 👋
             </Text>
           </View>
           <View style={styles.headerActions}>
             <View style={styles.iconButton}>
               <Text style={styles.iconGlyph}>⌕</Text>
             </View>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>LU</Text>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="프로필"
+              onPress={() => router.push('/profile')}
+              style={styles.avatar}
+            >
+              <Text style={styles.avatarText}>
+                {(profile.displayName || 'LU').slice(0, 2).toUpperCase()}
+              </Text>
+            </Pressable>
           </View>
         </View>
+
+        <WidgetCard snapshot={widget} />
 
         <BadgeStrip stickerIds={profile.stickers} />
 

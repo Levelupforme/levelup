@@ -31,6 +31,7 @@ type ProgressContextValue = {
   }) => Promise<boolean>;
   /** One-shot demo boost so quest flows are tryable before grinding XP. */
   applyDemoBoost: () => Promise<void>;
+  setDisplayName: (name: string) => Promise<void>;
 };
 
 const ProgressContext = createContext<ProgressContextValue | null>(null);
@@ -207,6 +208,15 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     });
   }, [persistFrom]);
 
+  const setDisplayName = useCallback(
+    async (name: string) => {
+      if (!readyRef.current) return;
+      const cleaned = name.trim().slice(0, 20) || '친구';
+      await persistFrom((current) => ({ ...current, displayName: cleaned }));
+    },
+    [persistFrom],
+  );
+
   // Boot: settle each unsettled day from the day after lastSettled through yesterday.
   // didBootSettle runs this once per mount so profile updates cannot re-enter the walk.
   useEffect(() => {
@@ -254,6 +264,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       settleIfNeeded,
       applyReward,
       applyDemoBoost,
+      setDisplayName,
     }),
     [
       profile,
@@ -265,6 +276,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       settleIfNeeded,
       applyReward,
       applyDemoBoost,
+      setDisplayName,
     ],
   );
 

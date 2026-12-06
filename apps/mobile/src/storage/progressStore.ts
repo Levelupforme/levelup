@@ -11,6 +11,7 @@ export type ProgressProfile = {
   awardedCheckins: string[];
   stickers: string[];
   lastReaction: string | null;
+  displayName: string;
 };
 
 export type ProgressRepository = {
@@ -27,6 +28,7 @@ export function createEmptyProfile(): ProgressProfile {
     awardedCheckins: [],
     stickers: [],
     lastReaction: null,
+    displayName: '친구',
   };
 }
 
@@ -62,6 +64,10 @@ export function parseStoredProfile(raw: string | null): ProgressProfile {
         typeof parsed.lastReaction === 'string' || parsed.lastReaction === null
           ? (parsed.lastReaction ?? null)
           : empty.lastReaction,
+      displayName:
+        typeof parsed.displayName === 'string' && parsed.displayName.trim()
+          ? parsed.displayName.trim().slice(0, 20)
+          : empty.displayName,
     };
   } catch {
     return createEmptyProfile();

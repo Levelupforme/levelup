@@ -26,6 +26,12 @@ test('parseStoredProfile keeps valid fields', () => {
   assert.equal(p.xp, 120);
   assert.equal(p.streak.current, 2);
   assert.deepEqual(p.stickers, ['sticker_spark']);
+  assert.equal(p.displayName, '친구');
+});
+
+test('parseStoredProfile keeps displayName', () => {
+  const raw = JSON.stringify({ ...createEmptyProfile(), displayName: 'Chris' });
+  assert.equal(parseStoredProfile(raw).displayName, 'Chris');
 });
 
 test('memory repository roundtrip', async () => {

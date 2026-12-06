@@ -84,9 +84,9 @@ export function FriendProvider({ children }: { children: ReactNode }) {
         userId,
         level: levelFromXp(profile.xp),
         stickers: profile.stickers,
-        displayName: '나',
+        displayName: profile.displayName || '나',
       }),
-    [profile.stickers, profile.xp, userId],
+    [profile.displayName, profile.stickers, profile.xp, userId],
   );
   const myCode = myPublic.code || friendCodeFromId(userId);
 
