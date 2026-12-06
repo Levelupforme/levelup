@@ -130,14 +130,23 @@ export default function WeeklyPlanScreen() {
               {drafts.map((draft, index) => (
                 <SoftCard key={`draft-${index}`} style={styles.card}>
                   <Text style={styles.cardTitle}>{`새 일정 ${index + 1}`}</Text>
-                  <Text style={styles.label}>날짜 (YYYY-MM-DD)</Text>
-                  <TextInput
-                    onChangeText={(v) => updateDraft(index, { dayISO: v.trim() })}
-                    placeholder={range.start}
-                    placeholderTextColor={colors.textMuted}
-                    style={styles.input}
-                    value={draft.dayISO}
-                  />
+                  <Text style={styles.label}>날짜</Text>
+                  <View style={styles.dayChips}>
+                    {days.map((day) => {
+                      const active = draft.dayISO === day;
+                      return (
+                        <Pressable
+                          key={`${index}-${day}`}
+                          onPress={() => updateDraft(index, { dayISO: day })}
+                          style={[styles.dayChip, active && styles.dayChipActive]}
+                        >
+                          <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>
+                            {dayLabel(day)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                   <Text style={styles.label}>제목</Text>
                   <TextInput
                     onChangeText={(v) => updateDraft(index, { title: v })}
@@ -221,6 +230,16 @@ const styles = StyleSheet.create({
   },
   timeRow: { flexDirection: 'row', gap: 10 },
   timeField: { flex: 1, gap: 4 },
+  dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  dayChip: {
+    backgroundColor: colors.background,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  dayChipActive: { backgroundColor: colors.chipActive },
+  dayChipText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
+  dayChipTextActive: { color: colors.card },
   dayBlock: { gap: 2, marginTop: 4 },
   dayLabel: { color: colors.text, fontWeight: '600', fontSize: 13 },
   existing: { color: colors.textMuted, fontSize: 13 },

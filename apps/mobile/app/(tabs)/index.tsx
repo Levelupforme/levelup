@@ -12,6 +12,8 @@ import { WidgetCard } from '@/src/components/WidgetCard';
 import { LIFE_THEMES, themeLabel, type LifeTheme } from '@/src/domain/lifeTheme';
 import { schedulesForDay } from '@/src/domain/schedule';
 import { todayProgress } from '@/src/domain/progress';
+import { canOpenWeeklyPlan } from '@/src/domain/planSession';
+import { explainThemeBalance, themeMinutesForWeek } from '@/src/domain/themeTime';
 import { buildWidgetSnapshot } from '@/src/domain/widgetSnapshot';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useReview } from '@/src/state/ReviewContext';
@@ -76,6 +78,11 @@ export default function HomeScreen() {
       }),
     [condition, level, profile.displayName, progress.left],
   );
+  const weekTip = useMemo(
+    () => explainThemeBalance(themeMinutesForWeek(items, todayISO), '이번 주'),
+    [items, todayISO],
+  );
+  const weeklyPlanUnlocked = canOpenWeeklyPlan(level);
 
   useEffect(() => {
     if (!ready || !progressReady) return;
@@ -164,16 +171,31 @@ export default function HomeScreen() {
               <Text style={styles.ctaLabel}>성장 일기</Text>
             </Pressable>
           ) : null}
+          {weeklyPlanUnlocked ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/plan/week')}
+              style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+            >
+              <Text style={styles.ctaLabel}>주간 계획</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         <SoftCard style={styles.progressCard}>
           <ProgressRing {...progress} />
+          <Text style={styles.tipText} numberOfLines={2}>
+            {weekTip}
+          </Text>
         </SoftCard>
 
         {!ready || filteredItems.length === 0 ? (
           <SoftCard style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>오늘의 일정을 추가해 보세요</Text>
-            <Text style={styles.emptyDescription}>가운데 + 버튼으로 첫 일정을 만들 수 있어요.</Text>
+            <Text style={styles.emptyDescription}>
+              가운데 + 버튼으로 첫 일정을 만들 수 있어요.
+              {weeklyPlanUnlocked ? ' 다음 주는 주간 계획 세션으로 한꺼번에 짜도 좋아요.' : ''}
+            </Text>
           </SoftCard>
         ) : (
           <View style={styles.list}>
@@ -290,8 +312,15 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   progressCard: {
+    gap: 12,
     paddingHorizontal: 18,
     paddingVertical: 18,
+  },
+  tipText: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
   },
   list: {
     gap: 12,
