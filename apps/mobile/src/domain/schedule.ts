@@ -61,6 +61,21 @@ export function createScheduleItem(input: CreateScheduleInput): ScheduleItem {
   };
 }
 
+export type SchedulePatch = Partial<
+  Pick<ScheduleItem, 'title' | 'category' | 'startsAt' | 'endsAt' | 'place' | 'notes'>
+>;
+
+/** Apply edits; status/completion are kept. Blank place/notes are removed. */
+export function updateScheduleItem(item: ScheduleItem, patch: SchedulePatch): ScheduleItem {
+  const next: ScheduleItem = { ...item, ...patch };
+  if (patch.title !== undefined) next.title = patch.title.trim() || item.title;
+  if (patch.category !== undefined) next.category = normalizeTheme(patch.category);
+  for (const key of ['place', 'notes'] as const) {
+    if (patch[key] !== undefined && !patch[key]?.trim()) delete next[key];
+  }
+  return next;
+}
+
 export function schedulesForDay(items: ScheduleItem[], dayISO: string): ScheduleItem[] {
   return items
     .filter((item) => dayKeyFromInstant(item.startsAt) === dayISO)

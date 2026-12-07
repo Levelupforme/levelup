@@ -1,7 +1,14 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { registerSyncApplier } from '../api/syncApply';
 import { scheduleSyncDebounced } from '../api/syncBus';
-import { CreateScheduleInput, ScheduleItem, createScheduleItem, toggleComplete } from '../domain/schedule';
+import {
+  CreateScheduleInput,
+  ScheduleItem,
+  SchedulePatch,
+  createScheduleItem,
+  toggleComplete,
+  updateScheduleItem,
+} from '../domain/schedule';
 import { todayProgress } from '../domain/progress';
 import { rescheduleUpcomingReminders } from '../notifications/scheduleNotifications';
 import { createAsyncScheduleRepository } from '../storage/scheduleStore';
@@ -13,6 +20,8 @@ type ScheduleContextValue = {
   add: (input: CreateScheduleInput) => Promise<void>;
   addMany: (inputs: CreateScheduleInput[]) => Promise<void>;
   toggle: (id: string) => Promise<ScheduleItem | undefined>;
+  update: (id: string, patch: SchedulePatch) => Promise<void>;
+  remove: (id: string) => Promise<void>;
   progress: ReturnType<typeof todayProgress>;
   ready: boolean;
 };
@@ -135,10 +144,24 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
     [persistFrom],
   );
 
+  const update = useCallback(
+    async (id: string, patch: SchedulePatch) => {
+      await persistFrom((prev) => prev.map((item) => (item.id === id ? updateScheduleItem(item, patch) : item)));
+    },
+    [persistFrom],
+  );
+
+  const remove = useCallback(
+    async (id: string) => {
+      await persistFrom((prev) => prev.filter((item) => item.id !== id));
+    },
+    [persistFrom],
+  );
+
   const progress = useMemo(() => todayProgress(items, dayISO), [items, dayISO]);
   const value = useMemo(
-    () => ({ items, dayISO, setDayISO, add, addMany, toggle, progress, ready }),
-    [items, dayISO, add, addMany, toggle, progress, ready],
+    () => ({ items, dayISO, setDayISO, add, addMany, toggle, update, remove, progress, ready }),
+    [items, dayISO, add, addMany, toggle, update, remove, progress, ready],
   );
 
   return <ScheduleContext.Provider value={value}>{children}</ScheduleContext.Provider>;

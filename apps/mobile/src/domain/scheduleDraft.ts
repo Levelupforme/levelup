@@ -7,13 +7,12 @@ export type ScheduleDraftSlots = {
   startHM: string | null;
   endHM: string | null;
   place: string | null;
-  people: string | null;
   notes: string | null;
   theme: LifeTheme;
 };
 
 export type InterviewQuestion = {
-  id: 'start' | 'end' | 'place' | 'people';
+  id: 'start' | 'end' | 'place';
   prompt: string;
 };
 
@@ -24,7 +23,6 @@ export type ScheduleCreateInput = {
   startsAt: string;
   endsAt: string;
   place?: string;
-  people?: string;
   notes?: string;
 };
 
@@ -66,18 +64,26 @@ function parseClock(
   return toHM(applyMeridiem(Number(hourStr), text, matchStart), minuteStr ? Number(minuteStr) : 0);
 }
 
+/** "3시간", "1시간 30분", "30분 동안" → minutes. "N시간" is a duration, never a clock. */
+function extractDurationMinutes(text: string): number | null {
+  const hours = text.match(/(\d{1,2})\s*시간(?:\s*(\d{1,2})\s*분)?/);
+  if (hours) return Number(hours[1]) * 60 + (hours[2] ? Number(hours[2]) : 0);
+  const mins = text.match(/(\d{1,3})\s*분\s*동안/);
+  return mins ? Number(mins[1]) : null;
+}
+
 function extractTimes(text: string): { startHM: string | null; endHM: string | null } {
   let startHM: string | null = null;
   let endHM: string | null = null;
 
-  const from = text.match(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?부터/);
+  const from = text.match(/(\d{1,2})\s*시(?!간)(?:\s*(\d{1,2})\s*분)?부터/);
   if (from) startHM = parseClock(from[1], from[2], text, from.index ?? 0);
 
-  const until = text.match(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?까지/);
+  const until = text.match(/(\d{1,2})\s*시(?!간)(?:\s*(\d{1,2})\s*분)?까지/);
   if (until) endHM = parseClock(until[1], until[2], text, until.index ?? 0);
 
   const plains: string[] = [];
-  for (const m of text.matchAll(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?(?!부터|까지)/g)) {
+  for (const m of text.matchAll(/(\d{1,2})\s*시(?!간)(?:\s*(\d{1,2})\s*분(?!\s*동안))?(?!부터|까지)/g)) {
     const hm = parseClock(m[1], m[2], text, m.index ?? 0);
     if (hm) plains.push(hm);
   }
@@ -94,11 +100,6 @@ function extractTimes(text: string): { startHM: string | null; endHM: string | n
   return { startHM, endHM };
 }
 
-function extractPeople(text: string): string | null {
-  const m = text.match(/([가-힣A-Za-z]+?)\s*(?:이랑|랑|와|과|하고)/);
-  return m ? m[1] : null;
-}
-
 function extractPlace(text: string): string | null {
   const at = text.match(/([가-힣A-Za-z]+?)에서/);
   if (at) return at[1];
@@ -111,7 +112,9 @@ function extractPlace(text: string): string | null {
 function extractTitle(text: string): string {
   let t = text
     .replace(/오전|오후|아침|저녁|밤|am|pm/gi, ' ')
-    .replace(/\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?(?:부터|까지)?/g, ' ')
+    .replace(/\d{1,2}\s*시간(?:\s*\d{1,2}\s*분)?(?:\s*동안)?/g, ' ')
+    .replace(/\d{1,3}\s*분\s*동안/g, ' ')
+    .replace(/\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?(?:부터|까지|에)?/g, ' ')
     .replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, ' ')
     .replace(/[가-힣A-Za-z]+\s*(?:이랑|랑|와|과|하고)/g, ' ')
     .replace(/[가-힣A-Za-z]+에서/g, ' ');
@@ -123,7 +126,9 @@ function extractTitle(text: string): string {
 }
 
 export function parseScheduleUtterance(text: string, dayISO: string): ScheduleDraftSlots {
-  const { startHM, endHM } = extractTimes(text);
+  const { startHM, endHM: clockEnd } = extractTimes(text);
+  const duration = extractDurationMinutes(text);
+  const endHM = clockEnd ?? (startHM && duration ? addMinutes(startHM, duration) : null);
   const title = extractTitle(text);
   return {
     title,
@@ -131,7 +136,6 @@ export function parseScheduleUtterance(text: string, dayISO: string): ScheduleDr
     startHM,
     endHM,
     place: extractPlace(text),
-    people: extractPeople(text),
     notes: null,
     theme: classifyTheme(title),
   };
@@ -165,14 +169,12 @@ export function applyInterviewAnswer(
     return { ...slots, startHM: parsed.startHM ?? parsed.endHM };
   }
   if (questionId === 'end') {
+    const duration = extractDurationMinutes(trimmed);
+    if (duration && slots.startHM) return { ...slots, endHM: addMinutes(slots.startHM, duration) };
     const parsed = extractTimes(trimmed);
     return { ...slots, endHM: parsed.endHM ?? parsed.startHM };
   }
-  if (questionId === 'place') {
-    return { ...slots, place: extractPlace(trimmed) ?? (trimmed || null) };
-  }
-  const people = extractPeople(trimmed) ?? (trimmed || null);
-  return { ...slots, people };
+  return { ...slots, place: extractPlace(trimmed) ?? (trimmed || null) };
 }
 
 export function buildConfirmDraft(
@@ -220,7 +222,6 @@ export function slotsToCreateInput(slots: ScheduleDraftSlots): ScheduleCreateInp
     endsAt,
   };
   if (slots.place) input.place = slots.place;
-  if (slots.people) input.people = slots.people;
   if (slots.notes) input.notes = slots.notes;
   return input;
 }

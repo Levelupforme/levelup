@@ -16,7 +16,7 @@ function normalize(text: string): string {
 }
 
 function parseKoreanHour(text: string): { hour: number; minute: number } | null {
-  const ampm = text.match(/(오전|오후|am|pm)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/i);
+  const ampm = text.match(/(오전|오후|am|pm)?\s*(\d{1,2})\s*시(?!간)(?:\s*(\d{1,2})\s*분)?/i);
   if (ampm) {
     let hour = Number(ampm[2]);
     const minute = ampm[3] ? Number(ampm[3]) : 0;
@@ -40,7 +40,7 @@ function parseKoreanHour(text: string): { hour: number; minute: number } | null 
 function extractTitle(text: string): string {
   let t = text
     .replace(/오늘|내일|저녁|아침|오후|오전/g, ' ')
-    .replace(/\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?/g, ' ')
+    .replace(/\d{1,2}\s*시(?!간)(?:\s*\d{1,2}\s*분)?/g, ' ')
     .replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, ' ')
     .replace(/넣어줘|추가해줘|추가해|넣어|추가|해줘|please|add/gi, ' ')
     .replace(/에\s+/g, ' ')

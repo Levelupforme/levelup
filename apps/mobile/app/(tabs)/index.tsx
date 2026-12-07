@@ -8,17 +8,21 @@ import { ProgressRing } from '@/src/components/ProgressRing';
 import { ScheduleRow } from '@/src/components/ScheduleRow';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
+import { TodoRow } from '@/src/components/TodoList';
 import { WidgetCard } from '@/src/components/WidgetCard';
 import { LIFE_THEMES, themeLabel, type LifeTheme } from '@/src/domain/lifeTheme';
 import { schedulesForDay } from '@/src/domain/schedule';
+import { overlappingIds } from '@/src/domain/scheduleConflict';
 import { todayProgress } from '@/src/domain/progress';
 import { canOpenWeeklyPlan } from '@/src/domain/planSession';
+import { dueTodos } from '@/src/domain/todo';
 import { explainThemeBalance, themeMinutesForWeek } from '@/src/domain/themeTime';
 import { buildWidgetSnapshot } from '@/src/domain/widgetSnapshot';
 import { formatReminderClock, nextReminderDraft } from '@/src/notifications/reminderPlan';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
+import { useTodos } from '@/src/state/TodoContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
 import { persistWidgetSnapshot } from '@/src/widgets/widgetBridge';
 
@@ -64,6 +68,9 @@ export default function HomeScreen() {
   const { diaryEligibleToday } = useReview();
   const todayISO = localDayISO();
   const todayItems = useMemo(() => schedulesForDay(items, todayISO), [items, todayISO]);
+  const todayOverlaps = useMemo(() => overlappingIds(todayItems), [todayItems]);
+  const { todos, toggle: toggleTodo } = useTodos();
+  const homeTodos = useMemo(() => dueTodos(todos, todayISO), [todos, todayISO]);
   const filteredItems = useMemo(
     () => (selectedChip === 'all' ? todayItems : todayItems.filter((item) => item.category === selectedChip)),
     [selectedChip, todayItems],
@@ -198,6 +205,24 @@ export default function HomeScreen() {
           )}
         </SoftCard>
 
+        {homeTodos.length > 0 ? (
+          <View style={styles.list}>
+            <View style={styles.todoHeader}>
+              <Text style={styles.todoTitle}>{`오늘까지 할 일 ${homeTodos.length}`}</Text>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={() => router.push({ pathname: '/calendar', params: { view: 'todo' } })}
+              >
+                <Text style={styles.todoMore}>전체 보기</Text>
+              </Pressable>
+            </View>
+            {homeTodos.slice(0, 3).map((todo) => (
+              <TodoRow key={todo.id} onToggle={(id) => void toggleTodo(id)} todayISO={todayISO} todo={todo} />
+            ))}
+          </View>
+        ) : null}
+
         {!ready || filteredItems.length === 0 ? (
           <SoftCard style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>오늘의 일정을 추가해 보세요</Text>
@@ -209,7 +234,13 @@ export default function HomeScreen() {
         ) : (
           <View style={styles.list}>
             {filteredItems.map((item) => (
-              <ScheduleRow item={item} key={item.id} onToggle={onToggle} />
+              <ScheduleRow
+                item={item}
+                key={item.id}
+                onPress={(id) => router.push(`/schedule/${id}`)}
+                onToggle={onToggle}
+                overlapping={todayOverlaps.has(item.id)}
+              />
             ))}
           </View>
         )}
@@ -338,6 +369,21 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: 12,
+  },
+  todoHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  todoTitle: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  todoMore: {
+    color: colors.accentBlue,
+    fontSize: 14,
+    fontWeight: '700',
   },
   emptyCard: {
     alignItems: 'center',

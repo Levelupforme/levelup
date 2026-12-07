@@ -16,6 +16,8 @@ import { SoftCard } from '@/src/components/SoftCard';
 import { parseAssistantIntent } from '@/src/domain/assistantIntent';
 import { buildAssistantReply, type AssistantNavigate } from '@/src/domain/assistantReply';
 import { LIFE_THEMES, themeLabel, type LifeTheme } from '@/src/domain/lifeTheme';
+import type { ScheduleItem } from '@/src/domain/schedule';
+import { findConflicts, summarizeConflicts } from '@/src/domain/scheduleConflict';
 import {
   applyInterviewAnswer,
   buildConfirmDraft,
@@ -30,9 +32,6 @@ import { usePrivacy } from '@/src/state/PrivacyContext';
 import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
-
-const WELCOME_TEXT =
-  'AI로 일정 만들기\n예: "11시 운동", "11시 민수랑 헬스장에서 운동하기"\n부족한 정보만 여쭤본 뒤 초안을 보여 드려요. 확정하기 전에는 일정에 넣지 않아요.\n오늘 일정·이번 주 테마·빈 시간도 물어볼 수 있어요.';
 
 type ChatMessage = {
   id: string;
@@ -91,13 +90,7 @@ export default function AssistantScreen() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [session, setSession] = useState<DraftSession>({ phase: 'idle' });
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'bot',
-      text: WELCOME_TEXT,
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<ScrollView>(null);
   const savingRef = useRef(false);
   const dayISO = localDayISO();
@@ -195,7 +188,6 @@ export default function AssistantScreen() {
       await add({
         ...input,
         place: slots.place ?? input.place,
-        people: slots.people ?? input.people,
         notes: slots.notes ?? input.notes,
       });
       setSession({ phase: 'idle' });
@@ -262,6 +254,7 @@ export default function AssistantScreen() {
                     prev.phase === 'confirm' ? { ...prev, editing: !prev.editing } : prev,
                   )
                 }
+                conflictNote={draftConflictNote(items, session.slots)}
                 slots={session.slots}
                 travelHint={sensitiveEnabled ? session.travelHint : null}
               />
@@ -293,9 +286,16 @@ export default function AssistantScreen() {
   );
 }
 
+function draftConflictNote(items: ScheduleItem[], slots: ScheduleDraftSlots): string | null {
+  if (!slots.startHM) return null;
+  const conflicts = findConflicts(items, slotsToCreateInput(slots));
+  return conflicts.length > 0 ? `주의: ${summarizeConflicts(conflicts)}` : null;
+}
+
 function ConfirmDraftCard({
   slots,
   travelHint,
+  conflictNote,
   editing,
   confirmDisabled,
   onToggleEdit,
@@ -305,6 +305,7 @@ function ConfirmDraftCard({
 }: {
   slots: ScheduleDraftSlots;
   travelHint: string | null;
+  conflictNote: string | null;
   editing: boolean;
   confirmDisabled: boolean;
   onToggleEdit: () => void;
@@ -312,7 +313,6 @@ function ConfirmDraftCard({
   onPatch: (patch: Partial<ScheduleDraftSlots>) => void;
   onConfirm: () => void;
 }) {
-  const showPeople = editing || Boolean(slots.people);
   const showNotes = editing || Boolean(slots.notes);
 
   return (
@@ -336,13 +336,6 @@ function ConfirmDraftCard({
             onChangeText={(place) => onPatch({ place: blankToNull(place) })}
             value={slots.place ?? ''}
           />
-          {showPeople ? (
-            <Field
-              label="사람"
-              onChangeText={(people) => onPatch({ people: blankToNull(people) })}
-              value={slots.people ?? ''}
-            />
-          ) : null}
           {showNotes ? (
             <Field
               label="기타"
@@ -356,7 +349,6 @@ function ConfirmDraftCard({
           <Text style={styles.bubbleText}>제목  {slots.title}</Text>
           <Text style={styles.bubbleText}>시간  {formatDraftTime(slots)}</Text>
           <Text style={styles.bubbleText}>장소  {slots.place || '없음'}</Text>
-          {showPeople ? <Text style={styles.bubbleText}>사람  {slots.people}</Text> : null}
           {showNotes ? <Text style={styles.bubbleText}>기타  {slots.notes}</Text> : null}
         </View>
       )}
@@ -382,6 +374,7 @@ function ConfirmDraftCard({
       </View>
 
       {travelHint ? <Text style={styles.hint}>{travelHint}</Text> : null}
+      {conflictNote ? <Text style={styles.conflictNote}>{conflictNote}</Text> : null}
 
       <View style={styles.actionRow}>
         <Pressable
@@ -534,6 +527,12 @@ const styles = StyleSheet.create({
   hint: {
     color: colors.textMuted,
     fontSize: 13,
+    lineHeight: 20,
+  },
+  conflictNote: {
+    color: colors.danger,
+    fontSize: 13,
+    fontWeight: '700',
     lineHeight: 20,
   },
   actionRow: {

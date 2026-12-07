@@ -14,7 +14,8 @@ test('parseScheduleUtterance extracts start time and title', () => {
   assert.equal(slots.startHM, '11:00');
   assert.equal(slots.endHM, null);
   assert.match(slots.title, /운동/);
-  assert.equal(slots.people, '민수');
+  assert.equal(slots.title.includes('민수'), false);
+  assert.equal('people' in slots, false);
   assert.equal(slots.place, '헬스장');
   assert.equal(slots.theme, 'body');
 });
@@ -41,6 +42,21 @@ test('applyInterviewAnswer fills end time', () => {
   const slots = parseScheduleUtterance('11시 운동', '2026-12-07');
   const next = applyInterviewAnswer(slots, 'end', '12시까지');
   assert.equal(next.endHM, '12:00');
+});
+
+test('duration phrases set end from start instead of being read as a clock', () => {
+  const inline = parseScheduleUtterance('11시에 3시간 동안 운동', '2026-12-07');
+  assert.equal(inline.startHM, '11:00');
+  assert.equal(inline.endHM, '14:00');
+  assert.equal(inline.title.includes('시간'), false);
+
+  const halfHour = parseScheduleUtterance('9시 30분 동안 독서', '2026-12-07');
+  assert.equal(halfHour.startHM, '09:00');
+  assert.equal(halfHour.endHM, '09:30');
+
+  const slots = parseScheduleUtterance('11시 운동', '2026-12-07');
+  assert.equal(applyInterviewAnswer(slots, 'end', '3시간동안').endHM, '14:00');
+  assert.equal(applyInterviewAnswer(slots, 'end', '1시간 30분').endHM, '12:30');
 });
 
 test('slotsToCreateInput builds UTC ISO range and keeps theme', () => {

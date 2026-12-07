@@ -31,6 +31,11 @@ test('detects add event with title and hour', () => {
   assert.match(intent.title, /운동/);
 });
 
+test('does not read "N시간" as a clock hour', () => {
+  const intent = parseAssistantIntent('3시간 동안 운동 넣어줘');
+  assert.notEqual(intent.type, 'add_event');
+});
+
 test('detects theme week/month intents', () => {
   assert.equal(parseAssistantIntent('이번 주 테마 어때?').type, 'theme_week');
   assert.equal(parseAssistantIntent('이번 달 시간 분배').type, 'theme_month');

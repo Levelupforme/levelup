@@ -9,6 +9,8 @@ type TimelineProps = {
   dayISO: string;
   items: ScheduleItem[];
   onToggle: (id: string) => void | Promise<void>;
+  onPressItem?: (id: string) => void;
+  overlappingIds?: Set<string>;
   showNowLine?: boolean;
   style?: StyleProp<ViewStyle>;
 };
@@ -25,7 +27,15 @@ function todayISO() {
   return `${y}-${m}-${day}`;
 }
 
-export function Timeline({ dayISO, items, onToggle, showNowLine = dayISO === todayISO(), style }: TimelineProps) {
+export function Timeline({
+  dayISO,
+  items,
+  onToggle,
+  onPressItem,
+  overlappingIds,
+  showNowLine = dayISO === todayISO(),
+  style,
+}: TimelineProps) {
   return (
     <View style={[styles.container, style]}>
       {showNowLine ? (
@@ -49,7 +59,13 @@ export function Timeline({ dayISO, items, onToggle, showNowLine = dayISO === tod
                 <Text style={styles.hourText}>{formatHour(item)}</Text>
                 <View style={[styles.gutterDot, { backgroundColor: THEME_META[theme].color }]} />
               </View>
-              <ScheduleRow item={item} onToggle={onToggle} style={styles.scheduleRow} />
+              <ScheduleRow
+                item={item}
+                onPress={onPressItem}
+                onToggle={onToggle}
+                overlapping={overlappingIds?.has(item.id) ?? false}
+                style={styles.scheduleRow}
+              />
             </View>
           );
         })
