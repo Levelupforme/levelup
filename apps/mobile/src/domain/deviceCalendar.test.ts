@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deviceImportWindow, mapDeviceEvents, mergeDeviceSchedules } from './deviceCalendar.ts';
-import type { ScheduleItem } from './schedule.ts';
+import { deviceImportWindow, mapDeviceEvents } from './deviceCalendar.ts';
 
 test('mapDeviceEvents converts events into pending device schedules', () => {
   const [item] = mapDeviceEvents([
@@ -34,28 +33,6 @@ test('mapDeviceEvents drops duplicate ids from recurring instances', () => {
     items.map((item) => item.id),
     ['device_r', 'device_r_2026-12-09T01:00:00.000Z'],
   );
-});
-
-test('mergeDeviceSchedules replaces old device items and keeps completion', () => {
-  const local = { id: 'sch_1', source: 'local' } as ScheduleItem;
-  const done = {
-    id: 'device_42',
-    source: 'device',
-    status: 'completed',
-    completedAt: '2026-12-08T07:00:00.000Z',
-  } as ScheduleItem;
-  const stale = { id: 'device_old', source: 'device' } as ScheduleItem;
-  const [fresh] = mapDeviceEvents([
-    { id: '42', title: '치과', startDate: '2026-12-08T06:00:00.000Z', endDate: '2026-12-08T07:00:00.000Z' },
-  ]);
-  const merged = mergeDeviceSchedules([local, done, stale], [fresh]);
-  assert.deepEqual(
-    merged.map((item) => item.id),
-    ['sch_1', 'device_42'],
-  );
-  assert.equal(merged[1].status, 'completed');
-  assert.equal(merged[1].completedAt, '2026-12-08T07:00:00.000Z');
-  assert.equal(merged[1].title, '치과');
 });
 
 test('deviceImportWindow spans 14 days from the start of today', () => {

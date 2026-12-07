@@ -46,13 +46,3 @@ export function mapDeviceEvents(events: DeviceEvent[]): ScheduleItem[] {
   }
   return items;
 }
-
-export function mergeDeviceSchedules(existing: ScheduleItem[], imported: ScheduleItem[]): ScheduleItem[] {
-  const previous = new Map(existing.filter((item) => item.source === 'device').map((item) => [item.id, item]));
-  const local = existing.filter((item) => item.source !== 'device');
-  const next = imported.map((item) => {
-    const old = previous.get(item.id);
-    return old ? { ...item, status: old.status, completedAt: old.completedAt } : item;
-  });
-  return [...local, ...next];
-}

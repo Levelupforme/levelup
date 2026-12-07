@@ -9,7 +9,7 @@ import {
   toggleComplete,
   updateScheduleItem,
 } from '../domain/schedule';
-import { mergeDeviceSchedules } from '../domain/deviceCalendar';
+import { mergeImportedSchedules } from '../domain/importedSchedules';
 import { todayProgress } from '../domain/progress';
 import { rescheduleUpcomingReminders } from '../notifications/scheduleNotifications';
 import { createAsyncScheduleRepository } from '../storage/scheduleStore';
@@ -23,7 +23,7 @@ type ScheduleContextValue = {
   toggle: (id: string) => Promise<ScheduleItem | undefined>;
   update: (id: string, patch: SchedulePatch) => Promise<void>;
   remove: (id: string) => Promise<void>;
-  replaceDeviceItems: (imported: ScheduleItem[]) => Promise<void>;
+  replaceImported: (source: 'device' | 'google', imported: ScheduleItem[]) => Promise<void>;
   progress: ReturnType<typeof todayProgress>;
   ready: boolean;
 };
@@ -160,17 +160,17 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
     [persistFrom],
   );
 
-  const replaceDeviceItems = useCallback(
-    async (imported: ScheduleItem[]) => {
-      await persistFrom((prev) => mergeDeviceSchedules(prev, imported));
+  const replaceImported = useCallback(
+    async (source: 'device' | 'google', imported: ScheduleItem[]) => {
+      await persistFrom((prev) => mergeImportedSchedules(prev, imported, source));
     },
     [persistFrom],
   );
 
   const progress = useMemo(() => todayProgress(items, dayISO), [items, dayISO]);
   const value = useMemo(
-    () => ({ items, dayISO, setDayISO, add, addMany, toggle, update, remove, replaceDeviceItems, progress, ready }),
-    [items, dayISO, add, addMany, toggle, update, remove, replaceDeviceItems, progress, ready],
+    () => ({ items, dayISO, setDayISO, add, addMany, toggle, update, remove, replaceImported, progress, ready }),
+    [items, dayISO, add, addMany, toggle, update, remove, replaceImported, progress, ready],
   );
 
   return <ScheduleContext.Provider value={value}>{children}</ScheduleContext.Provider>;
