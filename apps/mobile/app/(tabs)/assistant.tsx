@@ -14,11 +14,7 @@ import {
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { parseAssistantIntent, type AssistantIntent } from '@/src/domain/assistantIntent';
-import {
-  buildAssistantReply,
-  type AssistantNavigate,
-  type AssistantProposal,
-} from '@/src/domain/assistantReply';
+import { buildAssistantReply, type AssistantNavigate } from '@/src/domain/assistantReply';
 import { LIFE_THEMES, themeLabel, type LifeTheme } from '@/src/domain/lifeTheme';
 import {
   applyInterviewAnswer,
@@ -43,9 +39,7 @@ type ChatMessage = {
   id: string;
   role: 'bot' | 'user';
   text: string;
-  proposal?: AssistantProposal;
   navigate?: AssistantNavigate;
-  proposalDone?: boolean;
 };
 
 type DraftSession =
@@ -169,7 +163,7 @@ export default function AssistantScreen() {
   function replyWithQuery(text: string) {
     const intent = parseAssistantIntent(text);
     const reply = buildAssistantReply(intent, ctx);
-    pushBot(reply.text, { proposal: reply.proposal, navigate: reply.navigate });
+    pushBot(reply.text, { navigate: reply.navigate });
   }
 
   async function send() {
@@ -223,23 +217,6 @@ export default function AssistantScreen() {
     }
   }
 
-  async function confirmProposal(messageId: string, proposal: AssistantProposal) {
-    await add({
-      title: proposal.title,
-      kind: proposal.kind,
-      category: proposal.category,
-      startsAt: proposal.startsAt,
-      endsAt: proposal.endsAt,
-    });
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === messageId
-          ? { ...m, proposalDone: true, text: `${m.text}\n\n추가했어요: ${proposal.title}` }
-          : m,
-      ),
-    );
-  }
-
   return (
     <ScreenBackdrop variant="assistant">
       <KeyboardAvoidingView
@@ -265,15 +242,6 @@ export default function AssistantScreen() {
               m.role === 'bot' ? (
                 <SoftCard key={m.id} style={styles.botBubble}>
                   <Text style={styles.bubbleText}>{m.text}</Text>
-                  {m.proposal && !m.proposalDone ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => void confirmProposal(m.id, m.proposal!)}
-                      style={({ pressed }) => [styles.confirmBtn, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.confirmText}>확인 · 일정 추가</Text>
-                    </Pressable>
-                  ) : null}
                   {m.navigate ? (
                     <Pressable
                       accessibilityRole="button"
@@ -304,7 +272,7 @@ export default function AssistantScreen() {
                   )
                 }
                 slots={session.slots}
-                travelHint={session.travelHint}
+                travelHint={sensitiveEnabled ? session.travelHint : null}
               />
             ) : null}
             {busy ? <Text style={styles.analyzing}>● 생각 중...</Text> : null}
