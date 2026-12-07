@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -33,6 +34,7 @@ import { usePrivacy } from '@/src/state/PrivacyContext';
 import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
+import { useVoiceInput } from '@/src/voice/useVoiceInput';
 
 type ChatMessage = {
   id: string;
@@ -102,6 +104,22 @@ export default function AssistantScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const savingRef = useRef(false);
   const [openedAt] = useState(() => nowStamp());
+  const voice = useVoiceInput();
+
+  function toggleVoice() {
+    if (voice.listening) {
+      voice.stop();
+      return;
+    }
+    if (!voice.supported) {
+      const message = '이 기기에서는 아직 음성 입력을 지원하지 않아요. 키보드의 마이크 버튼을 사용해 주세요.';
+      if (Platform.OS === 'web') window.alert(message);
+      else Alert.alert('음성 입력', message);
+      return;
+    }
+    const base = draft.trim();
+    voice.start((text) => setDraft(base ? `${base} ${text}` : text));
+  }
   const dayISO = localDayISO();
   const homeLabel = homeLabelOf(places);
 
@@ -288,15 +306,32 @@ export default function AssistantScreen() {
             <TextInput
               onChangeText={setDraft}
               onSubmitEditing={() => void send()}
-              placeholder="메시지 입력... (예: 11시 운동)"
+              placeholder={voice.listening ? '듣고 있어요...' : '메시지 입력... (예: 11시 운동)'}
               placeholderTextColor={colors.textMuted}
               returnKeyType="send"
               style={styles.input}
               value={draft}
             />
             <Pressable
+              accessibilityLabel={voice.listening ? '음성 입력 중지' : '음성으로 입력'}
               accessibilityRole="button"
-              onPress={() => void send()}
+              accessibilityState={{ selected: voice.listening }}
+              onPress={toggleVoice}
+              style={({ pressed }) => [
+                styles.sendButton,
+                voice.listening && styles.micButtonOn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <AppIcon color={voice.listening ? colors.card : colors.text} name="mic" size={18} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel="보내기"
+              accessibilityRole="button"
+              onPress={() => {
+                if (voice.listening) voice.stop();
+                void send();
+              }}
               style={({ pressed }) => [styles.sendButton, pressed && styles.pressed]}
             >
               <View style={styles.sendIcon}>
@@ -651,6 +686,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     paddingHorizontal: 12,
     paddingVertical: 10,
+  },
+  micButtonOn: {
+    backgroundColor: colors.accentBlue,
   },
   sendIcon: {
     transform: [{ rotate: '90deg' }],
