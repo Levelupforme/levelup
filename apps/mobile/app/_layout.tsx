@@ -6,6 +6,7 @@ import 'react-native-reanimated';
 
 import { FriendProvider } from '@/src/state/FriendContext';
 import { NotificationBootstrap } from '@/src/state/NotificationBootstrap';
+import { PrivacyProvider } from '@/src/state/PrivacyContext';
 import { ProgressProvider } from '@/src/state/ProgressContext';
 import { QuestProvider } from '@/src/state/QuestContext';
 import { ReviewProvider } from '@/src/state/ReviewContext';
@@ -50,34 +51,36 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   return (
-    <ScheduleProvider>
-      <ProgressProvider>
-        <ReviewProvider>
-          <QuestProvider>
-            <FriendProvider>
-              <SyncBootstrap />
-              <NotificationBootstrap />
-              <ThemeProvider value={DefaultTheme}>
-                <Stack>
-                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                  <Stack.Screen name="add" options={{ presentation: 'modal', title: '일정 추가' }} />
-                  <Stack.Screen name="review" options={{ presentation: 'modal', title: '오늘 회고' }} />
-                  <Stack.Screen name="diary" options={{ presentation: 'modal', title: '성장 일기' }} />
-                  <Stack.Screen name="quest/index" options={{ title: '퀘스트' }} />
-                  <Stack.Screen name="quest/new" options={{ presentation: 'modal', title: '퀘스트 개설' }} />
-                  <Stack.Screen name="quest/[id]" options={{ title: '퀘스트' }} />
-                  <Stack.Screen name="friends/index" options={{ title: '친구' }} />
-                  <Stack.Screen name="friends/[code]" options={{ title: '친구 프로필' }} />
-                  <Stack.Screen name="codex" options={{ title: '도감' }} />
-                  <Stack.Screen name="profile" options={{ presentation: 'modal', title: '프로필' }} />
-                  <Stack.Screen name="plan/week" options={{ presentation: 'modal', title: '주간 계획' }} />
-                  <Stack.Screen name="plan/month" options={{ presentation: 'modal', title: '월·연 계획' }} />
-                </Stack>
-              </ThemeProvider>
-            </FriendProvider>
-          </QuestProvider>
-        </ReviewProvider>
-      </ProgressProvider>
-    </ScheduleProvider>
+    <PrivacyProvider>
+      <ScheduleProvider>
+        <ProgressProvider>
+          <ReviewProvider>
+            <QuestProvider>
+              <FriendProvider>
+                <SyncBootstrap />
+                <NotificationBootstrap />
+                <ThemeProvider value={DefaultTheme}>
+                  <Stack>
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen name="add" options={{ presentation: 'modal', title: '일정 추가' }} />
+                    <Stack.Screen name="review" options={{ presentation: 'modal', title: '오늘 회고' }} />
+                    <Stack.Screen name="diary" options={{ presentation: 'modal', title: '성장 일기' }} />
+                    <Stack.Screen name="quest/index" options={{ title: '퀘스트' }} />
+                    <Stack.Screen name="quest/new" options={{ presentation: 'modal', title: '퀘스트 개설' }} />
+                    <Stack.Screen name="quest/[id]" options={{ title: '퀘스트' }} />
+                    <Stack.Screen name="friends/index" options={{ title: '친구' }} />
+                    <Stack.Screen name="friends/[code]" options={{ title: '친구 프로필' }} />
+                    <Stack.Screen name="codex" options={{ title: '도감' }} />
+                    <Stack.Screen name="profile" options={{ presentation: 'modal', title: '프로필' }} />
+                    <Stack.Screen name="plan/week" options={{ presentation: 'modal', title: '주간 계획' }} />
+                    <Stack.Screen name="plan/month" options={{ presentation: 'modal', title: '월·연 계획' }} />
+                  </Stack>
+                </ThemeProvider>
+              </FriendProvider>
+            </QuestProvider>
+          </ReviewProvider>
+        </ProgressProvider>
+      </ScheduleProvider>
+    </PrivacyProvider>
   );
 }
