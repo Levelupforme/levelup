@@ -38,7 +38,7 @@ export function Timeline({ dayISO, items, onToggle, showNowLine = dayISO === tod
       {items.length === 0 ? (
         <SoftCard style={styles.emptyCard}>
           <Text style={styles.emptyTitle}>선택한 날짜에 일정이 없어요</Text>
-          <Text style={styles.emptyDescription}>+ 버튼으로 새 일정을 추가해 보세요.</Text>
+          <Text style={styles.emptyDescription}>AI 탭에서 새 일정을 만들어 보세요.</Text>
         </SoftCard>
       ) : (
         items.map((item) => {
