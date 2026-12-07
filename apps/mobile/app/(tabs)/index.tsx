@@ -61,6 +61,15 @@ function todayLabel(d = new Date()) {
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${weekdayNames[d.getDay()]}`;
 }
 
+function versionLabel() {
+  const version = Constants.expoConfig?.version ?? '-';
+  const builtAt = Constants.expoConfig?.extra?.builtAt as string | undefined;
+  if (!builtAt) return `v${version}`;
+  const d = new Date(builtAt);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `v${version} (${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())})`;
+}
+
 function hm(iso: string) {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -299,7 +308,7 @@ export default function HomeScreen() {
         ) : null}
 
         <Text style={styles.versionText}>
-          {`LevelUp v${Constants.expoConfig?.version ?? '-'} · 아이콘 Streamline (CC BY 4.0)`}
+          {`LevelUp ${versionLabel()}\n아이콘 Streamline (CC BY 4.0)`}
         </Text>
       </ScrollView>
     </ScreenBackdrop>
@@ -536,6 +545,7 @@ const styles = StyleSheet.create({
   versionText: {
     color: colors.textMuted,
     fontSize: 12,
+    lineHeight: 18,
     marginTop: 8,
     textAlign: 'center',
   },
