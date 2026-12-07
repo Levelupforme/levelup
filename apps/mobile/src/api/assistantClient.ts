@@ -2,6 +2,9 @@ import type { AssistantNavigate, AssistantProposal } from '../domain/assistantRe
 import type { LifeTheme } from '../domain/lifeTheme.ts';
 import type { DailyReview } from '../domain/review.ts';
 import type { ScheduleItem } from '../domain/schedule.ts';
+import type { ScheduleDraftSlots } from '../domain/scheduleDraft.ts';
+import { formatDayISO } from '../domain/weeklyCheck.ts';
+import type { SavedPlace } from '../storage/privacyStore.ts';
 
 export type AssistantConversationMessage = {
   role: 'user' | 'assistant';
@@ -17,6 +20,8 @@ export type AssistantChatRequestPayload = {
     timezone: string;
     schedules: ScheduleItem[];
     reviews: DailyReview[];
+    sensitiveEnabled?: boolean;
+    savedPlaces?: SavedPlace[];
   };
 };
 
@@ -43,6 +48,9 @@ function parseProposal(raw: unknown): AssistantProposal | undefined {
     typeof obj.title !== 'string' ||
     typeof obj.startsAt !== 'string' ||
     typeof obj.endsAt !== 'string' ||
+    !Number.isFinite(Date.parse(obj.startsAt)) ||
+    !Number.isFinite(Date.parse(obj.endsAt)) ||
+    Date.parse(obj.endsAt) <= Date.parse(obj.startsAt) ||
     (obj.kind !== 'event' && obj.kind !== 'task') ||
     typeof obj.category !== 'string' ||
     !VALID_THEMES.has(obj.category as LifeTheme)
@@ -55,6 +63,28 @@ function parseProposal(raw: unknown): AssistantProposal | undefined {
     endsAt: obj.endsAt,
     category: obj.category as LifeTheme,
     kind: obj.kind,
+    ...(typeof obj.place === 'string' ? { place: obj.place } : {}),
+    ...(typeof obj.notes === 'string' ? { notes: obj.notes } : {}),
+  };
+}
+
+function toLocalHM(date: Date): string {
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+export function proposalToDraftSlots(proposal: AssistantProposal): ScheduleDraftSlots {
+  const start = new Date(proposal.startsAt);
+  const end = new Date(proposal.endsAt);
+  return {
+    title: proposal.title,
+    dayISO: formatDayISO(start),
+    startHM: toLocalHM(start),
+    endHM: toLocalHM(end),
+    theme: proposal.category,
+    place: proposal.place?.trim() || null,
+    notes: proposal.notes?.trim() || null,
   };
 }
 

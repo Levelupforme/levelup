@@ -8,11 +8,7 @@ import {
   runAssistantChat,
   type UserDataReader,
 } from '../assistant/orchestrator.ts';
-import type {
-  AssistantDailyReview,
-  AssistantMemoryStore,
-  AssistantScheduleItem,
-} from '../assistant/types.ts';
+import type { AssistantMemoryStore } from '../assistant/types.ts';
 import type { AuthVars } from '../middleware/auth.ts';
 
 const scheduleItemSchema = z.object({
@@ -26,6 +22,16 @@ const scheduleItemSchema = z.object({
   completedAt: z.string().nullable(),
   googleEventId: z.string().optional(),
   source: z.enum(['google', 'local']).optional(),
+  place: z.string().optional(),
+  people: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+const savedPlaceSchema = z.object({
+  id: z.string().optional(),
+  label: z.string(),
+  name: z.string(),
+  address: z.string().optional(),
 });
 
 const dailyReviewSchema = z.object({
@@ -61,6 +67,8 @@ const chatBodySchema = z
         timezone: z.string().optional(),
         schedules: z.array(scheduleItemSchema).optional(),
         reviews: z.array(dailyReviewSchema).optional(),
+        sensitiveEnabled: z.boolean().optional(),
+        savedPlaces: z.array(savedPlaceSchema).optional(),
       })
       .optional(),
   })
@@ -107,15 +115,7 @@ export function registerAssistantRoutes(
           userId: c.get('userId'),
           message: parsed.data.message,
           messages: parsed.data.messages,
-          context: parsed.data.context
-            ? {
-                dayISO: parsed.data.context.dayISO,
-                nowISO: parsed.data.context.nowISO,
-                timezone: parsed.data.context.timezone,
-                schedules: parsed.data.context.schedules as AssistantScheduleItem[] | undefined,
-                reviews: parsed.data.context.reviews as AssistantDailyReview[] | undefined,
-              }
-            : undefined,
+          context: parsed.data.context,
         },
         {
           adapter,

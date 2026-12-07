@@ -12,6 +12,8 @@ export type AssistantProposal = {
   endsAt: string;
   category: LifeTheme;
   kind: 'event' | 'task';
+  place?: string;
+  notes?: string;
 };
 
 export type AssistantNavigate = '/plan/week' | '/plan/month';

@@ -506,6 +506,9 @@ test('buildSystemPrompt formats live context, memory, and coaching guidelines', 
   assert.match(prompt, /evaluate_goal_pace/);
   assert.match(prompt, /propose_add_event/);
   assert.match(prompt, /manage_assistant_memory/);
-  assert.match(prompt, /확인 · 일정 추가/);
+  assert.match(prompt, /\[출력 형식 및 분량 규칙\]/);
+  assert.match(prompt, /250자/);
+  assert.match(prompt, /11시 운동.*몇 시까지/);
+  assert.match(prompt, /초안 카드.*확정/);
   assert.match(prompt, /isOverpacked: true/);
 });

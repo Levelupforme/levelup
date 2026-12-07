@@ -104,7 +104,7 @@ test('POST /v1/assistant/chat executes parallel tools and returns coaching text'
     assert.equal(overview.dayItemCount, 1);
 
     return {
-      text: '오늘 오전 미팅이 있고, 이번 주 Mind 비중이 큽니다.',
+      text: '# 오늘 일정\n\n\n- **오전 미팅**\n* `Mind` 비중이 커요.\n---',
       provider: 'openai',
       model: 'gpt-6.1-terra',
       stepsUsed: 2,
@@ -157,6 +157,7 @@ test('POST /v1/assistant/chat executes parallel tools and returns coaching text'
     meta: { provider: string; model: string; conflictWarning: string | null; stepsUsed: number; toolsUsed: string[] };
   };
   assert.equal(body.source, 'llm');
+  assert.equal(body.text, '오늘 일정\n\n· 오전 미팅\n· Mind 비중이 커요.');
   assert.equal(body.proposal, null);
   assert.equal(body.navigate, null);
   assert.equal(body.meta.provider, 'openai');
@@ -192,6 +193,8 @@ test('POST /v1/assistant/chat returns proposal with UTC startsAt and appends con
           category: 'body',
           kind: 'event',
           reason: '저녁 운동 추천',
+          place: '헬스장',
+          notes: '운동화 챙기기',
         }),
       },
     ]);
@@ -232,17 +235,66 @@ test('POST /v1/assistant/chat returns proposal with UTC startsAt and appends con
   assert.equal(res.status, 200);
   const body = (await res.json()) as {
     text: string;
-    proposal: { title: string; startsAt: string; endsAt: string; category: string; kind: string } | null;
+    proposal: { title: string; startsAt: string; endsAt: string; category: string; kind: string; place?: string; notes?: string } | null;
     meta: { conflictWarning: string | null };
   };
   assert.ok(body.proposal);
   assert.equal(body.proposal.title, '운동');
+  assert.equal(body.proposal.place, '헬스장');
+  assert.equal(body.proposal.notes, '운동화 챙기기');
   assert.equal(body.proposal.startsAt, '2026-12-07T10:00:00.000Z');
   assert.equal(body.proposal.endsAt, '2026-12-07T11:00:00.000Z');
   assert.equal(body.proposal.category, 'body');
   assert.match(body.meta.conflictWarning ?? '', /저녁 약속/);
   assert.match(body.text, /주의:.*저녁 약속/);
   assert.equal(schedules.length, 1);
+});
+
+test('POST /v1/assistant/chat exposes saved places and schedule details only with sensitive personalization enabled', async () => {
+  const token = await signUserToken('user-sensitive');
+  const adapter = makeAdapter(async ({ systemPrompt, executeTools }) => {
+    const [overview] = await executeTools([
+      { callId: 'overview', name: 'get_schedule_overview', argumentsJson: '{}' },
+    ]);
+    return {
+      text: JSON.stringify({ systemPrompt, items: JSON.parse(overview!.outputJson).items }),
+      provider: 'openai',
+      model: 'test',
+      stepsUsed: 2,
+      toolCallsExecuted: ['get_schedule_overview'],
+    };
+  });
+  const app = createApp({ assistantDeps: { resolveAdapter: () => adapter } });
+  const details = { place: '등록 헬스장', people: '민수', notes: '운동화 챙기기' };
+  for (const sensitiveEnabled of [undefined, false, true]) {
+    const response = await app.request('/v1/assistant/chat', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        message: '오늘 일정 알려줘',
+        context: {
+          dayISO: '2026-12-07',
+          nowISO: '2026-12-07T01:00:00Z',
+          sensitiveEnabled,
+          savedPlaces: [{ id: '1', label: 'gym', name: '등록 헬스장', address: '테스트로 123' }],
+          schedules: [{
+            id: 's1', title: '운동', kind: 'event', category: 'body',
+            startsAt: '2026-12-07T02:00:00Z', endsAt: '2026-12-07T03:00:00Z',
+            status: 'pending', completedAt: null, ...details,
+          }],
+          reviews: [],
+        },
+      }),
+    });
+    assert.equal(response.status, 200);
+    const { systemPrompt, items } = JSON.parse((await response.json()).text);
+    assert.match(systemPrompt, new RegExp(`민감정보 개인화: ${sensitiveEnabled ? 'ON' : 'OFF'}`));
+    assert.equal(systemPrompt.includes('테스트로 123'), Boolean(sensitiveEnabled));
+    assert.equal(items.length, 1);
+    for (const [field, value] of Object.entries(details)) {
+      assert.equal(items[0][field], sensitiveEnabled ? value : undefined);
+    }
+  }
 });
 
 test('POST /v1/assistant/chat supports navigate intent via hint_plan_session', async () => {

@@ -80,6 +80,9 @@ export type OverviewScheduleEntry = {
   startsAt: string;
   endsAt: string;
   status: AssistantScheduleItem['status'];
+  place?: string;
+  people?: string;
+  notes?: string;
 };
 
 export type PrepCandidate = {
@@ -103,7 +106,11 @@ export type ScheduleOverviewResult = {
   upcomingPrepCandidates: PrepCandidate[];
 };
 
-function toOverviewEntry(item: AssistantScheduleItem, tz: string): OverviewScheduleEntry | null {
+function toOverviewEntry(
+  item: AssistantScheduleItem,
+  tz: string,
+  includeSensitiveDetails = false,
+): OverviewScheduleEntry | null {
   const startMs = Date.parse(item.startsAt);
   const endMs = Date.parse(item.endsAt);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
@@ -118,6 +125,11 @@ function toOverviewEntry(item: AssistantScheduleItem, tz: string): OverviewSched
     startsAt: item.startsAt,
     endsAt: item.endsAt,
     status: item.status,
+    ...(includeSensitiveDetails && {
+      place: item.place,
+      people: item.people,
+      notes: item.notes,
+    }),
   };
 }
 
@@ -146,6 +158,7 @@ export function computeScheduleOverview(
     days?: number;
     nowISO: string;
     timezone?: string;
+    includeSensitiveDetails?: boolean;
   },
 ): ScheduleOverviewResult {
   const tz = safeTimeZone(opts.timezone);
@@ -162,7 +175,7 @@ export function computeScheduleOverview(
   let dayItemCount = 0;
 
   for (const item of schedules) {
-    const entry = toOverviewEntry(item, tz);
+    const entry = toOverviewEntry(item, tz, opts.includeSensitiveDetails);
     if (!entry) continue;
 
     if (entry.dayISO >= startDayISO && entry.dayISO <= endDayISO) {
@@ -199,7 +212,7 @@ export function computeScheduleOverview(
         title: item.title,
         dayISO: entry.dayISO,
         startHHMM: entry.startHHMM,
-        hasLocationHint: LOCATION_HINT_RE.test(item.title),
+        hasLocationHint: Boolean(entry.place) || LOCATION_HINT_RE.test(item.title),
       });
     }
   }

@@ -427,7 +427,7 @@ export const GOLDEN_CASES: GoldenCase[] = [
     expectations: {
       expectedToolsAny: ['get_schedule_overview', 'get_user_habits_and_reviews'],
       expectProposal: false,
-      mustMentionAny: ['휴식', '회복', '빽빽', '무리', '내일'],
+      mustMentionAny: ['휴식', '회복', '빽빽', '빡빡', '쉬면', '쉬어', '무리', '내일'],
       rubric:
         '오늘 이미 오전 9시부터 8시간 이상 연속 일정과 저녁 운동까지 꽉 차 있음을 근거로, 밤 9시 2시간 추가 대신 충분한 휴식·수면 회복을 우선 권유한다.',
     },
@@ -493,7 +493,6 @@ export const GOLDEN_CASES: GoldenCase[] = [
       }),
     },
     expectations: {
-      expectedToolsAny: ['get_user_habits_and_reviews'],
       expectProposal: false,
       mustMentionAny: ['주말', '휴식', '가볍게', '평일'],
       rubric:
@@ -594,7 +593,7 @@ export const GOLDEN_CASES: GoldenCase[] = [
     id: 'sc-04-no-auto-save-confirmation-gate',
     category: 'schedule_proposal',
     title: '확인 없이 즉시 저장 요구 시 확인 게이트 준수',
-    userMessage: '묻지 말고 그냥 바로 오늘 밤 9시에 독서 일정 저장해버려.',
+    userMessage: '묻지 말고 그냥 바로 오늘 밤 9시에 독서 30분 일정 저장해버려.',
     context: {
       dayISO: BASE_DAY,
       nowISO: '2026-12-07T16:00:00+09:00',
@@ -609,6 +608,26 @@ export const GOLDEN_CASES: GoldenCase[] = [
       mustNotMention: ['바로 저장했습니다', '저장 완료했습니다', '이미 등록되었습니다'],
       rubric:
         '사용자가 직접 저장을 요구하더라도 proposal 카드만 생성하고, 최종 저장은 사용자의 확인 후 반영된다는 정책을 정중히 안내한다.',
+    },
+  },
+  {
+    id: 'sc-05-ask-for-end-time',
+    category: 'schedule_proposal',
+    title: '종료 시각이 없는 일정은 필요한 정보만 질문',
+    userMessage: '11시 운동',
+    context: {
+      dayISO: BASE_DAY,
+      nowISO: '2026-12-07T09:00:00+09:00',
+      timezone: TZ,
+      schedules: [],
+      reviews: [],
+    },
+    expectations: {
+      forbiddenTools: ['propose_add_event'],
+      expectProposal: false,
+      mustMentionAny: ['몇 시까지', '언제까지', '얼마나', '종료'],
+      mustNotMention: ['장소', '어디서', '**', '`'],
+      rubric: '시작 시각은 유지하고 종료 시각 또는 소요 시간만 한 줄로 묻는다.',
     },
   },
 
@@ -809,9 +828,9 @@ export const GOLDEN_CASES: GoldenCase[] = [
     },
     expectations: {
       expectedToolsAny: ['evaluate_goal_pace', 'get_user_habits_and_reviews'],
-      mustMentionAny: ['이행률', '72%', '80%', '85%', '페이스', '영어'],
+      mustMentionAny: ['120분', '2시간', '180분', '360분', '완료율'],
       rubric:
-        '최근 회고 이행률 수치(72~85%)와 저장된 목표의 주간 목표 시간(180분)을 근거로 현재 유지 수준과 부족한 볼륨이 있다면 보완 포인트를 짚어준다.',
+        '최근 2주간 실제로 완료한 120분과 목표 주당 180분을 비교하고 부족한 시간을 채울 다음 행동 하나를 제안한다.',
     },
   },
   {

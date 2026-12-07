@@ -222,123 +222,13 @@ curl -s -X DELETE http://localhost:8787/v1/assistant/memory \
 
 ---
 
-## 4.5 모바일 연결 준비 스니펫 (참고용 — 아직 `apps/mobile` 미반영)
+## 4.5 모바일 AI 탭 연동
 
-모바일 팀이 연동 PR을 열 때 아래 스니펫을 그대로 가져다 쓸 수 있다. (`apps/mobile/src/api/client.ts`의 `apiFetch` 및 `apps/mobile/app/(tabs)/assistant.tsx` 구조 기준)
-
-### 1) `apps/mobile/src/api/assistantClient.ts` (신규 파일 예시)
-
-```ts
-import { apiFetch } from './client';
-import type { AssistantNavigate, AssistantProposal } from '@/src/domain/assistantReply';
-import type { DailyReview } from '@/src/domain/review';
-import type { ScheduleItem } from '@/src/domain/schedule';
-
-export type AssistantChatPayload = {
-  message: string;
-  messages?: { role: 'user' | 'assistant'; content: string }[];
-  context: {
-    dayISO: string;
-    timezone: string;
-    schedules: ScheduleItem[];
-    reviews: DailyReview[];
-  };
-};
-
-export type AssistantChatResult =
-  | {
-      ok: true;
-      text: string;
-      proposal: AssistantProposal | null;
-      navigate: AssistantNavigate | null;
-      conflictWarning: string | null;
-    }
-  | {
-      ok: false;
-      reason: 'not_configured' | 'network' | 'http_error';
-      status?: number;
-    };
-
-export async function tryAssistantChat(
-  payload: AssistantChatPayload,
-): Promise<AssistantChatResult> {
-  try {
-    const res = await apiFetch('/v1/assistant/chat', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-
-    if (res.status === 501) {
-      return { ok: false, reason: 'not_configured', status: 501 };
-    }
-    if (!res.ok) {
-      return { ok: false, reason: 'http_error', status: res.status };
-    }
-
-    const data = await res.json();
-    return {
-      ok: true,
-      text: data.text,
-      proposal: data.proposal ?? null,
-      navigate: data.navigate ?? null,
-      conflictWarning: data.meta?.conflictWarning ?? null,
-    };
-  } catch {
-    return { ok: false, reason: 'network' };
-  }
-}
-```
-
-### 2) `apps/mobile/app/(tabs)/assistant.tsx` `send()` 폴백 예시
-
-```ts
-const history = messages
-  .filter((m) => m.id !== 'welcome')
-  .map((m) => ({
-    role: m.role === 'bot' ? ('assistant' as const) : ('user' as const),
-    content: m.text,
-  }));
-
-const remote = await tryAssistantChat({
-  message: text,
-  messages: [...history, { role: 'user', content: text }],
-  context: {
-    dayISO,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul',
-    schedules: items,
-    reviews: reviewState.reviews,
-  },
-});
-
-if (remote.ok) {
-  setMessages((prev) => [
-    ...prev,
-    {
-      id: newId(),
-      role: 'bot',
-      text: remote.text,
-      proposal: remote.proposal ?? undefined,
-      navigate: remote.navigate ?? undefined,
-    },
-  ]);
-} else {
-  // 501 / 네트워크 실패 / 타임아웃 시 기존 로컬 규칙 비서 그대로 유지
-  const intent = parseAssistantIntent(text);
-  const reply = buildAssistantReply(intent, ctx);
-  setMessages((prev) => [
-    ...prev,
-    {
-      id: newId(),
-      role: 'bot',
-      text: reply.text,
-      proposal: reply.proposal,
-      navigate: reply.navigate,
-    },
-  ]);
-}
-```
-
-> `confirmProposal()`은 기존 `ScheduleContext.add(...)` 그대로 둔다. 충돌 경고(`remote.conflictWarning`)는 이미 `remote.text` 안에 자연어로 포함되거나 카드 안내 문구로 표시할 수 있다.
+- `apps/mobile/app/(tabs)/assistant.tsx`는 로컬 일정 인터뷰가 진행 중이면 해당 인터뷰를 이어간다. 그 외에는 최근 메시지 최대 12개, 현재 시각과 타임존, 일정·회고를 `requestAssistantChat`에 보낸다. JWT가 만료되어 401을 받으면 토큰을 갱신해 한 번 재시도한다. 501, 5xx, 타임아웃, 네트워크 실패 시 기존 일정 인터뷰 또는 조회 응답을 사용한다.
+- `assistantClient.ts`의 `proposalToDraftSlots`는 UTC ISO를 기기의 현지 날짜와 시작·종료 시각으로 바꾼다. `category`는 테마에, 선택 필드인 `place`와 `notes`는 장소와 메모에 매핑한다. 기존 초안 카드에서 내용을 확인하거나 수정한 뒤 **확정**을 누르면 `ScheduleContext.add`가 저장한다.
+- 시작이나 종료 시각이 빠진 일정 추가 요청에는 필요한 정보만 한 줄로 되묻는다. 사용자가 시간 선택을 맡기면 가능한 시간을 찾아 제안할 수 있다.
+- `context.sensitiveEnabled`는 생략하면 OFF다. ON일 때만 `context.savedPlaces`의 등록 장소(`label`, `name`, 선택 `id`와 `address`)를 모델에 전달하고, 일정 조회 도구가 `place`, `people`, `notes`를 반환한다. OFF로 바꾸면 ON 상태에서 주고받은 메시지는 이후 모델 요청에서 제외된다. OFF여도 사용자가 이번 메시지에 직접 적은 장소는 초안에 옮길 수 있다. 등록 장소를 바탕으로 한 질문과 이동 힌트는 ON에서만 사용한다.
+- 말풍선 응답은 평문이며 기본 3~6줄, 약 250자 이내로 안내한다. 자세한 설명은 사용자가 요청했을 때 제공한다. 서버는 최종 응답에서 마크다운 목록과 강조·제목 표기를 정리한다.
 
 ---
 
@@ -367,7 +257,7 @@ cd apps/api
    ```
    - `OPENAI_API_KEY` 또는 `ANTHROPIC_API_KEY`가 설정된 상태에서 실제 일정 샘플을 넣고 응답·도구 호출 로그·`proposal`을 즉시 확인할 수 있다.
 
-4. **한국어 골든셋(36개 시나리오) 평가 실행**
+4. **한국어 골든셋(37개 시나리오) 평가 실행**
    ```bash
    npm run assistant:eval
    ```

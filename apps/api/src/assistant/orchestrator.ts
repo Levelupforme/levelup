@@ -7,6 +7,7 @@ import type {
   AssistantChatResponse,
   AssistantDailyReview,
   AssistantMemoryStore,
+  AssistantSavedPlace,
   AssistantScheduleItem,
   AssistantToolContext,
   AssistantTurnState,
@@ -25,6 +26,8 @@ export type AssistantRequestContext = {
   timezone?: string;
   schedules?: AssistantScheduleItem[];
   reviews?: AssistantDailyReview[];
+  sensitiveEnabled?: boolean;
+  savedPlaces?: AssistantSavedPlace[];
 };
 
 export type AssistantOrchestratorInput = {
@@ -93,6 +96,18 @@ function resolveNowISO(candidate?: string): string {
   return new Date().toISOString();
 }
 
+export function stripMarkdownForPlainText(text: string): string {
+  return text
+    .replace(/^[\t ]*[-*+][\t ]+/gm, '· ')
+    .replace(/(\*\*|__)([^\n]+?)\1/g, '$2')
+    .replace(/(?<!\w)(\*|_)([^\n]+?)\1(?!\w)/g, '$2')
+    .replace(/`+/g, '')
+    .replace(/^[\t ]*#{1,6}[\t ]+/gm, '')
+    .replace(/^[\t ]*(?:-{3,}|\*{3,}|_{3,})[\t ]*$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export async function readUserDocsFromPrisma(userId: string): Promise<{
   schedules: AssistantScheduleItem[];
   reviews: AssistantDailyReview[];
@@ -140,11 +155,14 @@ export async function runAssistantChat(
   }
 
   const { memory } = await deps.memoryStore.get(input.userId);
+  const sensitiveEnabled = input.context?.sensitiveEnabled === true;
   const systemPrompt = buildSystemPrompt({
     dayISO,
     nowISO,
     timezone,
     memory,
+    sensitiveEnabled,
+    savedPlaces: sensitiveEnabled ? input.context?.savedPlaces : undefined,
   });
 
   const turnState: AssistantTurnState = {
@@ -158,6 +176,7 @@ export async function runAssistantChat(
     dayISO,
     nowISO,
     timezone,
+    sensitiveEnabled,
     schedules,
     reviews,
     memoryStore: deps.memoryStore,
@@ -195,17 +214,16 @@ export async function runAssistantChat(
       }),
     ]);
 
-    let finalText = loopResult.text.trim();
+    let finalText = stripMarkdownForPlainText(loopResult.text);
     if (!finalText) {
       finalText = '요청을 확인했어요. 아래 제안이나 안내를 확인해 주세요.';
     }
 
-    if (
-      turnState.latestProposal &&
-      turnState.latestConflictWarning &&
-      !finalText.includes(turnState.latestConflictWarning)
-    ) {
-      finalText = `${finalText}\n주의: ${turnState.latestConflictWarning}`;
+    if (turnState.latestProposal && turnState.latestConflictWarning) {
+      const warning = stripMarkdownForPlainText(turnState.latestConflictWarning);
+      if (warning && !finalText.includes(warning)) {
+        finalText = `${finalText}\n주의: ${warning}`;
+      }
     }
 
     return {

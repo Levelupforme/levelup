@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -12,6 +12,9 @@ import {
   View,
 } from 'react-native';
 
+import { proposalToDraftSlots, requestAssistantChat } from '@/src/api/assistantClient';
+import { apiFetch } from '@/src/api/client';
+import { clearToken } from '@/src/api/deviceAuth';
 import { AppIcon, SparkleIcon } from '@/src/components/AppIcon';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
@@ -40,6 +43,7 @@ type ChatMessage = {
   id: string;
   role: 'bot' | 'user';
   text: string;
+  sensitive: boolean;
   navigate?: AssistantNavigate;
 };
 
@@ -93,6 +97,13 @@ function confirmIntro(): string {
   return '초안이에요. 테마를 바꾸거나 수정한 뒤, 확정하면 오늘 일정에 넣어요.';
 }
 
+async function assistantFetch(path: string, init?: RequestInit): Promise<Response> {
+  const response = await apiFetch(path, init);
+  if (response.status !== 401) return response;
+  await clearToken();
+  return apiFetch(path, init);
+}
+
 export default function AssistantScreen() {
   const { items, add } = useSchedule();
   const { state: reviewState } = useReview();
@@ -101,7 +112,8 @@ export default function AssistantScreen() {
   const [busy, setBusy] = useState(false);
   const [session, setSession] = useState<DraftSession>({ phase: 'idle' });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const sendingRef = useRef(false);
   const savingRef = useRef(false);
   const [openedAt] = useState(() => nowStamp());
   const voice = useVoiceInput();
@@ -128,8 +140,11 @@ export default function AssistantScreen() {
     [dayISO, items, reviewState.reviews],
   );
 
-  function pushBot(text: string, extra?: Partial<ChatMessage>) {
-    setMessages((prev) => [...prev, { id: newId(), role: 'bot', text, ...extra }]);
+  function pushBot(text: string, extra?: Pick<ChatMessage, 'navigate'>) {
+    setMessages((prev) => [
+      ...prev,
+      { id: newId(), role: 'bot', text, sensitive: sensitiveEnabled, ...extra },
+    ]);
   }
 
   function enterDraftFromUtterance(text: string) {
@@ -176,21 +191,62 @@ export default function AssistantScreen() {
 
   async function send() {
     const text = draft.trim();
-    if (!text || busy) return;
+    if (!text || busy || sendingRef.current || savingRef.current) return;
+    sendingRef.current = true;
     setBusy(true);
     setDraft('');
-    setMessages((prev) => [...prev, { id: newId(), role: 'user', text }]);
+    setMessages((prev) => [
+      ...prev,
+      { id: newId(), role: 'user', text, sensitive: sensitiveEnabled },
+    ]);
     try {
       if (session.phase === 'interview') {
         answerInterview(text, session);
         return;
       }
+
+      const now = new Date();
+      const remote = await requestAssistantChat(
+        {
+          message: text,
+          messages: messages
+            .filter((message) => sensitiveEnabled || !message.sensitive)
+            .slice(-12)
+            .map((message) => ({
+              role: message.role === 'bot' ? 'assistant' : 'user',
+              content: message.text,
+            })),
+          context: {
+            dayISO: localDayISO(now),
+            nowISO: now.toISOString(),
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            schedules: sensitiveEnabled
+              ? items
+              : items.map(({ place, people, notes, ...item }) => item),
+            reviews: reviewState.reviews,
+            sensitiveEnabled,
+            savedPlaces: sensitiveEnabled ? places : [],
+          },
+        },
+        assistantFetch,
+      );
+      if (remote.ok) {
+        pushBot(remote.text, { navigate: remote.navigate });
+        if (remote.proposal) {
+          const slots = proposalToDraftSlots(remote.proposal);
+          const confirm = buildConfirmDraft(slots, { sensitiveEnabled, homeLabel });
+          setSession({ phase: 'confirm', ...confirm, editing: false });
+        }
+        return;
+      }
+
       if (shouldStartDraftSession(text, dayISO)) {
         enterDraftFromUtterance(text);
         return;
       }
       replyWithQuery(text);
     } finally {
+      sendingRef.current = false;
       setBusy(false);
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     }

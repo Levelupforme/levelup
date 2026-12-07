@@ -143,6 +143,8 @@ const proposeAddEventSchema = z.object({
     .optional()
     .describe('라이프 테마. 생략 시 제목 기반으로 자동 분류.'),
   kind: z.enum(['event', 'task']).optional().describe('일정 유형 (event 또는 task, 기본값 event).'),
+  place: z.string().trim().max(200).optional().describe('사용자가 알려준 장소 또는 허용된 저장 장소.'),
+  notes: z.string().trim().max(500).optional().describe('사용자가 알려주거나 요청한 일정 메모.'),
   reason: z.string().trim().min(1).describe('이 일정과 시간대를 제안하는 이유.'),
 });
 
@@ -216,6 +218,7 @@ const TOOLS = [
         days: args.days ?? 1,
         nowISO: ctx.nowISO,
         timezone: ctx.timezone,
+        includeSensitiveDetails: ctx.sensitiveEnabled,
       }),
   }),
   defineTool({
@@ -308,6 +311,8 @@ const TOOLS = [
         endsAt,
         category,
         kind,
+        ...(args.place ? { place: args.place } : {}),
+        ...(args.notes ? { notes: args.notes } : {}),
       };
 
       const conflicts = findScheduleConflicts(ctx.schedules, { startsAt, endsAt });

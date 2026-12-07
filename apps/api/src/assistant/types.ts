@@ -21,6 +21,16 @@ export type AssistantScheduleItem = {
   completedAt: string | null;
   googleEventId?: string;
   source?: 'google' | 'local';
+  place?: string;
+  people?: string;
+  notes?: string;
+};
+
+export type AssistantSavedPlace = {
+  id?: string;
+  label: string;
+  name: string;
+  address?: string;
 };
 
 export type AssistantDayMetrics = {
@@ -46,6 +56,8 @@ export type AssistantProposal = {
   endsAt: string;
   category: LifeTheme;
   kind: ScheduleKind;
+  place?: string;
+  notes?: string;
 };
 
 export type AssistantNavigate = '/plan/week' | '/plan/month';
@@ -103,6 +115,7 @@ export type AssistantToolContext = {
   dayISO: string;
   nowISO: string;
   timezone: string;
+  sensitiveEnabled?: boolean;
   schedules: AssistantScheduleItem[];
   reviews: AssistantDailyReview[];
   memoryStore: AssistantMemoryStore;

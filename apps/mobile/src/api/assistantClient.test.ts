@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { slotsToCreateInput } from '../domain/scheduleDraft.ts';
+import * as assistantClient from './assistantClient.ts';
 import { requestAssistantChat, type AssistantChatRequestPayload } from './assistantClient.ts';
 
 const basePayload: AssistantChatRequestPayload = {
@@ -25,6 +27,8 @@ test('requestAssistantChat parses 200 LLM response with proposal and navigate', 
           endsAt: '2026-12-07T11:30:00.000Z',
           category: 'body',
           kind: 'event',
+          place: ' 헬스장 ',
+          notes: ' 물 챙기기 ',
         },
         navigate: null,
         source: 'llm',
@@ -38,6 +42,16 @@ test('requestAssistantChat parses 200 LLM response with proposal and navigate', 
   assert.equal(result.source, 'llm');
   assert.equal(result.proposal?.title, '가벼운 스트레칭');
   assert.equal(result.proposal?.category, 'body');
+  assert.ok(result.proposal);
+  assert.equal(result.proposal.place, ' 헬스장 ');
+  const slots = assistantClient.proposalToDraftSlots(result.proposal);
+  assert.equal(slots.place, '헬스장');
+  assert.equal(slots.notes, '물 챙기기');
+  assert.deepEqual(slotsToCreateInput(slots), {
+    title: '가벼운 스트레칭', kind: 'event', category: 'body',
+    startsAt: '2026-12-07T11:00:00.000Z', endsAt: '2026-12-07T11:30:00.000Z',
+    place: '헬스장', notes: '물 챙기기',
+  });
   assert.equal(result.navigate, undefined);
 });
 
