@@ -1,0 +1,423 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createApp } from '../app.ts';
+import type { LLMAdapter, RunAgentLoopInput, RunAgentLoopOutput } from '../assistant/adapters/types.ts';
+import { GOLDEN_CASES } from '../assistant/eval/goldenCases.ts';
+import { InMemoryAssistantMemoryStore } from '../assistant/memoryStore.ts';
+import { AssistantTimeoutError } from '../assistant/orchestrator.ts';
+import { getToolSpecs } from '../assistant/tools/registry.ts';
+import { signUserToken } from '../auth/jwt.ts';
+
+function makeAdapter(
+  fn: (input: RunAgentLoopInput) => Promise<RunAgentLoopOutput>,
+  provider: 'openai' | 'anthropic' = 'openai',
+  model = 'gpt-6.1-terra',
+): LLMAdapter {
+  return {
+    provider,
+    model,
+    runAgentLoop: fn,
+  };
+}
+
+test('POST /v1/assistant/chat requires bearer auth', async () => {
+  const app = createApp({
+    assistantDeps: {
+      resolveAdapter: () => null,
+      memoryStore: new InMemoryAssistantMemoryStore(),
+    },
+  });
+
+  const missing = await app.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message: '오늘 일정 알려줘' }),
+  });
+  assert.equal(missing.status, 401);
+  assert.deepEqual(await missing.json(), { error: 'unauthorized' });
+
+  const badToken = await app.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer invalid-jwt',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ message: '오늘 일정 알려줘' }),
+  });
+  assert.equal(badToken.status, 401);
+  assert.deepEqual(await badToken.json(), { error: 'unauthorized' });
+});
+
+test('POST /v1/assistant/chat returns 400 on invalid body and 501 when LLM is unconfigured', async () => {
+  const token = await signUserToken('user-501');
+  const app = createApp({
+    assistantDeps: {
+      resolveAdapter: () => null,
+      memoryStore: new InMemoryAssistantMemoryStore(),
+    },
+  });
+
+  const invalid = await app.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ message: '   ' }),
+  });
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(await invalid.json(), { error: 'invalid_body' });
+
+  const unconfigured = await app.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ message: '오늘 일정 알려줘' }),
+  });
+  assert.equal(unconfigured.status, 501);
+  assert.deepEqual(await unconfigured.json(), { error: 'assistant_llm_not_configured' });
+});
+
+test('POST /v1/assistant/chat executes parallel tools and returns coaching text', async () => {
+  const token = await signUserToken('user-parallel');
+  const memoryStore = new InMemoryAssistantMemoryStore();
+
+  const adapter = makeAdapter(async (input) => {
+    const results = await input.executeTools([
+      {
+        callId: 'call_1',
+        name: 'get_schedule_overview',
+        argumentsJson: JSON.stringify({ startDayISO: '2026-12-07', days: 1 }),
+      },
+      {
+        callId: 'call_2',
+        name: 'get_theme_balance',
+        argumentsJson: JSON.stringify({ period: 'week' }),
+      },
+    ]);
+    assert.equal(results.length, 2);
+    assert.equal(results[0]?.isError, undefined);
+    assert.equal(results[1]?.isError, undefined);
+    const overview = JSON.parse(results[0]!.outputJson) as { dayItemCount: number };
+    assert.equal(overview.dayItemCount, 1);
+
+    return {
+      text: '오늘 오전 미팅이 있고, 이번 주 Mind 비중이 큽니다.',
+      provider: 'openai',
+      model: 'gpt-6.1-terra',
+      stepsUsed: 2,
+      toolCallsExecuted: ['get_schedule_overview', 'get_theme_balance'],
+    };
+  });
+
+  const app = createApp({
+    assistantDeps: {
+      resolveAdapter: () => adapter,
+      memoryStore,
+    },
+  });
+
+  const res = await app.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      message: '오늘 일정이랑 이번 주 테마 균형 알려줘',
+      context: {
+        dayISO: '2026-12-07',
+        nowISO: '2026-12-07T08:30:00+09:00',
+        timezone: 'Asia/Seoul',
+        schedules: [
+          {
+            id: 's1',
+            title: '팀 회의',
+            kind: 'event',
+            category: 'mind',
+            startsAt: '2026-12-07T10:00:00+09:00',
+            endsAt: '2026-12-07T11:00:00+09:00',
+            status: 'pending',
+            completedAt: null,
+          },
+        ],
+        reviews: [],
+      },
+    }),
+  });
+
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as {
+    text: string;
+    proposal: unknown;
+    navigate: string | null;
+    source: string;
+    meta: { provider: string; model: string; conflictWarning: string | null; stepsUsed: number; toolsUsed: string[] };
+  };
+  assert.equal(body.source, 'llm');
+  assert.equal(body.proposal, null);
+  assert.equal(body.navigate, null);
+  assert.equal(body.meta.provider, 'openai');
+  assert.deepEqual(body.meta.toolsUsed, ['get_schedule_overview', 'get_theme_balance']);
+});
+
+test('POST /v1/assistant/chat returns proposal with UTC startsAt and appends conflictWarning without mutating schedules', async () => {
+  const token = await signUserToken('user-proposal');
+  const schedules = [
+    {
+      id: 'existing-1',
+      title: '저녁 약속',
+      kind: 'event' as const,
+      category: 'bond',
+      startsAt: '2026-12-07T19:00:00+09:00',
+      endsAt: '2026-12-07T20:00:00+09:00',
+      status: 'pending' as const,
+      completedAt: null,
+    },
+  ];
+
+  const adapter = makeAdapter(async (input) => {
+    await input.executeTools([
+      {
+        callId: 'c1',
+        name: 'propose_add_event',
+        argumentsJson: JSON.stringify({
+          title: '운동',
+          dayISO: '2026-12-07',
+          startHour: 19,
+          startMinute: 0,
+          durationMinutes: 60,
+          category: 'body',
+          kind: 'event',
+          reason: '저녁 운동 추천',
+        }),
+      },
+    ]);
+    return {
+      text: '19:00에 "운동"을 추가할까요? 확인 버튼을 누르면 반영돼요.',
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      stepsUsed: 2,
+      toolCallsExecuted: ['propose_add_event'],
+    };
+  }, 'anthropic', 'claude-sonnet-5-5');
+
+  const app = createApp({
+    assistantDeps: {
+      resolveAdapter: () => adapter,
+      memoryStore: new InMemoryAssistantMemoryStore(),
+    },
+  });
+
+  const res = await app.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      message: '오늘 저녁 7시에 운동 넣어줘',
+      context: {
+        dayISO: '2026-12-07',
+        nowISO: '2026-12-07T12:00:00+09:00',
+        timezone: 'Asia/Seoul',
+        schedules,
+        reviews: [],
+      },
+    }),
+  });
+
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as {
+    text: string;
+    proposal: { title: string; startsAt: string; endsAt: string; category: string; kind: string } | null;
+    meta: { conflictWarning: string | null };
+  };
+  assert.ok(body.proposal);
+  assert.equal(body.proposal.title, '운동');
+  assert.equal(body.proposal.startsAt, '2026-12-07T10:00:00.000Z');
+  assert.equal(body.proposal.endsAt, '2026-12-07T11:00:00.000Z');
+  assert.equal(body.proposal.category, 'body');
+  assert.match(body.meta.conflictWarning ?? '', /저녁 약속/);
+  assert.match(body.text, /주의:.*저녁 약속/);
+  assert.equal(schedules.length, 1);
+});
+
+test('POST /v1/assistant/chat supports navigate intent via hint_plan_session', async () => {
+  const token = await signUserToken('user-nav');
+  const adapter = makeAdapter(async (input) => {
+    await input.executeTools([
+      {
+        callId: 'c1',
+        name: 'hint_plan_session',
+        argumentsJson: JSON.stringify({ target: '/plan/week', reason: '다음 주 계획' }),
+      },
+    ]);
+    return {
+      text: '주간 계획 세션으로 이동해 볼까요?',
+      provider: 'openai',
+      model: 'gpt-6.1-terra',
+      stepsUsed: 2,
+      toolCallsExecuted: ['hint_plan_session'],
+    };
+  });
+
+  const app = createApp({
+    assistantDeps: {
+      resolveAdapter: () => adapter,
+      memoryStore: new InMemoryAssistantMemoryStore(),
+    },
+  });
+
+  const res = await app.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ message: '다음 주 계획 세우고 싶어' }),
+  });
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { navigate: string | null };
+  assert.equal(body.navigate, '/plan/week');
+});
+
+test('assistant memory persists via manage_assistant_memory and round-trips through GET/DELETE /v1/assistant/memory', async () => {
+  const token = await signUserToken('user-mem');
+  const memoryStore = new InMemoryAssistantMemoryStore();
+
+  const adapter = makeAdapter(async (input) => {
+    await input.executeTools([
+      {
+        callId: 'm1',
+        name: 'manage_assistant_memory',
+        argumentsJson: JSON.stringify({
+          action: 'upsert_preferences',
+          preferences: {
+            preferredFocusWindows: ['weekday_evening'],
+            weekendRestPreferred: true,
+          },
+        }),
+      },
+    ]);
+    return {
+      text: '평일 저녁 집중과 주말 휴식 선호를 기억해 두었어요.',
+      provider: 'openai',
+      model: 'gpt-6.1-terra',
+      stepsUsed: 2,
+      toolCallsExecuted: ['manage_assistant_memory'],
+    };
+  });
+
+  const app = createApp({
+    assistantDeps: {
+      resolveAdapter: () => adapter,
+      memoryStore,
+    },
+  });
+
+  const chatRes = await app.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ message: '난 평일 저녁에 집중이 잘되고 주말엔 쉬고 싶어' }),
+  });
+  assert.equal(chatRes.status, 200);
+
+  const getRes = await app.request('/v1/assistant/memory', {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(getRes.status, 200);
+  const memBody = (await getRes.json()) as {
+    memory: { preferences: { preferredFocusWindows: string[]; weekendRestPreferred: boolean } };
+    updatedAt: string | null;
+  };
+  assert.deepEqual(memBody.memory.preferences.preferredFocusWindows, ['weekday_evening']);
+  assert.equal(memBody.memory.preferences.weekendRestPreferred, true);
+  assert.ok(memBody.updatedAt);
+
+  const delRes = await app.request('/v1/assistant/memory', {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(delRes.status, 200);
+  assert.deepEqual(await delRes.json(), { ok: true });
+
+  const afterDel = await app.request('/v1/assistant/memory', {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const afterBody = (await afterDel.json()) as {
+    memory: { preferences: { preferredFocusWindows: string[]; weekendRestPreferred: boolean } };
+    updatedAt: string | null;
+  };
+  assert.deepEqual(afterBody.memory.preferences.preferredFocusWindows, []);
+  assert.equal(afterBody.memory.preferences.weekendRestPreferred, false);
+  assert.equal(afterBody.updatedAt, null);
+});
+
+test('POST /v1/assistant/chat maps timeout to 504 and provider failure to 502', async () => {
+  const token = await signUserToken('user-errors');
+
+  const timeoutApp = createApp({
+    assistantDeps: {
+      resolveAdapter: () =>
+        makeAdapter(async () => {
+          throw new AssistantTimeoutError(100);
+        }),
+      memoryStore: new InMemoryAssistantMemoryStore(),
+    },
+  });
+  const timeoutRes = await timeoutApp.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ message: '안녕' }),
+  });
+  assert.equal(timeoutRes.status, 504);
+  assert.deepEqual(await timeoutRes.json(), { error: 'assistant_timeout' });
+
+  const failApp = createApp({
+    assistantDeps: {
+      resolveAdapter: () =>
+        makeAdapter(async () => {
+          throw new Error('upstream 500');
+        }),
+      memoryStore: new InMemoryAssistantMemoryStore(),
+    },
+  });
+  const failRes = await failApp.request('/v1/assistant/chat', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ message: '안녕' }),
+  });
+  assert.equal(failRes.status, 502);
+  assert.deepEqual(await failRes.json(), { error: 'assistant_provider_error' });
+});
+
+test('GOLDEN_CASES dataset has >= 30 valid cases referencing registered tools', () => {
+  assert.ok(GOLDEN_CASES.length >= 30);
+  const ids = new Set<string>();
+  const toolNames = new Set(getToolSpecs().map((t) => t.name));
+
+  for (const c of GOLDEN_CASES) {
+    assert.ok(!ids.has(c.id), `duplicate golden case id: ${c.id}`);
+    ids.add(c.id);
+    assert.ok(c.userMessage.trim().length > 0);
+    for (const t of [
+      ...(c.expectations.expectedToolsAny ?? []),
+      ...(c.expectations.expectedToolsAll ?? []),
+      ...(c.expectations.forbiddenTools ?? []),
+    ]) {
+      assert.ok(toolNames.has(t), `unknown tool ${t} in case ${c.id}`);
+    }
+  }
+});

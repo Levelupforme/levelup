@@ -13,6 +13,7 @@
 | 1 | [`01-system-architecture.md`](./01-system-architecture.md) | **지금** 시스템이 어떻게 생겼는지 |
 | 2 | [`02-build-personal-assistant.md`](./02-build-personal-assistant.md) | 전담자가 **무엇을 만들어야** 하는지 |
 | 3 | [`03-integration-contract.md`](./03-integration-contract.md) | 다 만든 뒤 **어디에·어떻게 꽂는지** |
+| 4 | [`04-team-integration-guide.md`](./04-team-integration-guide.md) | **팀 공유·연동 가이드** — 환경변수·DB·curl·모바일 연결 스니펫·실행법 |
 
 배경 제품 스펙: [`../2026-12-06-levelup-planner-design.md`](../2026-12-06-levelup-planner-design.md) §7 Assistant  
 이전 초안 가이드: [`../2026-12-06-llm-assistant-owner-guide.md`](../2026-12-06-llm-assistant-owner-guide.md) (이 패키지가 최신 인계본)
