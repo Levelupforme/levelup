@@ -16,6 +16,9 @@ export type ScheduleItem = {
   /** Set after a successful Google Calendar export (idempotency). */
   googleEventId?: string;
   source?: 'google' | 'local';
+  place?: string;
+  people?: string;
+  notes?: string;
 };
 
 export type CreateScheduleInput = {
@@ -24,6 +27,9 @@ export type CreateScheduleInput = {
   category?: ScheduleCategory;
   startsAt: string;
   endsAt: string;
+  place?: string;
+  people?: string;
+  notes?: string;
 };
 
 function newId(): string {
@@ -49,6 +55,9 @@ export function createScheduleItem(input: CreateScheduleInput): ScheduleItem {
     endsAt: input.endsAt,
     status: 'pending',
     completedAt: null,
+    ...(input.place !== undefined ? { place: input.place } : {}),
+    ...(input.people !== undefined ? { people: input.people } : {}),
+    ...(input.notes !== undefined ? { notes: input.notes } : {}),
   };
 }
 
