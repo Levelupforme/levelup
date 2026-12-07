@@ -62,7 +62,7 @@ function RootLayoutNav() {
                 <ThemeProvider value={DefaultTheme}>
                   <Stack>
                     <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    <Stack.Screen name="add" options={{ presentation: 'modal', title: '일정 추가' }} />
+                    <Stack.Screen name="add" options={{ presentation: 'modal', title: 'AI로 일정 만들기' }} />
                     <Stack.Screen name="review" options={{ presentation: 'modal', title: '오늘 회고' }} />
                     <Stack.Screen name="diary" options={{ presentation: 'modal', title: '성장 일기' }} />
                     <Stack.Screen name="quest/index" options={{ title: '퀘스트' }} />
