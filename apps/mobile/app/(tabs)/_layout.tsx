@@ -1,12 +1,10 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Tabs } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import type { ComponentProps } from 'react';
-import { ColorValue, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, shadows } from '@/src/theme/tokens';
-
-type SymbolName = ComponentProps<typeof SymbolView>['name'];
+import { AppIcon, SparkleIcon, type AppIconName } from '@/src/components/AppIcon';
+import { colors, gradients, shadows } from '@/src/theme/tokens';
 
 type SoftTabRoute = {
   key: string;
@@ -21,55 +19,57 @@ type SoftTabBarProps = {
   navigateToTab: (routeKey: string) => void;
 };
 
-const TAB_META: Record<
-  string,
-  { label: string; icon: SymbolName; iconActive?: SymbolName }
-> = {
-  index: {
-    label: '홈',
-    icon: { ios: 'house', android: 'home', web: 'home' },
-    iconActive: { ios: 'house.fill', android: 'home', web: 'home' },
-  },
-  calendar: {
-    label: '캘린더',
-    icon: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
-  },
-  assistant: {
-    label: 'AI',
-    icon: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
-  },
-  stats: {
-    label: '통계',
-    icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
-    iconActive: { ios: 'chart.bar.fill', android: 'bar_chart', web: 'bar_chart' },
-  },
-  challenge: {
-    label: '도전',
-    icon: { ios: 'flag', android: 'flag', web: 'flag' },
-    iconActive: { ios: 'flag.fill', android: 'flag', web: 'flag' },
-  },
+const CENTER_ROUTE = 'assistant';
+
+const TAB_META: Record<string, { label: string; icon?: AppIconName }> = {
+  index: { label: '홈', icon: 'home' },
+  calendar: { label: '캘린더', icon: 'calendar' },
+  assistant: { label: 'AI' },
+  stats: { label: '통계', icon: 'stats' },
+  challenge: { label: '도전', icon: 'flag' },
 };
 
-const BAR_SIDE_INSET = 12;
-const BAR_TOP_RADIUS = 28;
-
-function TabIcon({ color, name }: { color: ColorValue; name: SymbolName }) {
-  return <SymbolView name={name} tintColor={color} size={24} />;
-}
+const BAR_TOP_RADIUS = 30;
+const ROW_HEIGHT = 56;
+const FAB_SIZE = 60;
 
 function SoftTabBar({ state, navigateToTab }: SoftTabBarProps) {
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, 10);
-  const contentHeight = 58;
-  const barHeight = contentHeight + bottomPad;
+  const bottomPad = Math.max(insets.bottom, 12);
 
-  const renderTab = (route: SoftTabRoute) => {
-    const index = state.routes.findIndex((r) => r.key === route.key);
+  const renderTab = (route: SoftTabRoute, index: number) => {
     const focused = state.index === index;
     const meta = TAB_META[route.name];
     if (!meta) return null;
     const color = focused ? colors.accentBlue : colors.tabInactive;
-    const icon = focused && meta.iconActive ? meta.iconActive : meta.icon;
+    const onPress = () => {
+      if (!focused) navigateToTab(route.key);
+    };
+
+    if (route.name === CENTER_ROUTE) {
+      return (
+        <Pressable
+          key={route.key}
+          accessibilityRole="button"
+          accessibilityState={focused ? { selected: true } : {}}
+          accessibilityLabel={meta.label}
+          onPress={onPress}
+          style={styles.centerItem}
+        >
+          <View style={[styles.fabRing, focused && styles.fabRingOn]}>
+            <LinearGradient
+              colors={[...gradients.fab]}
+              end={{ x: 1, y: 1 }}
+              start={{ x: 0, y: 0 }}
+              style={styles.fab}
+            >
+              <SparkleIcon color="#FFFFFF" />
+            </LinearGradient>
+          </View>
+          <Text style={[styles.tabLabel, { color }, focused && styles.tabLabelOn]}>{meta.label}</Text>
+        </Pressable>
+      );
+    }
 
     return (
       <Pressable
@@ -77,22 +77,19 @@ function SoftTabBar({ state, navigateToTab }: SoftTabBarProps) {
         accessibilityRole="button"
         accessibilityState={focused ? { selected: true } : {}}
         accessibilityLabel={meta.label}
-        onPress={() => {
-          if (!focused) navigateToTab(route.key);
-        }}
+        onPress={onPress}
         style={styles.tabItem}
       >
-        <TabIcon color={color} name={icon} />
-        <Text style={[styles.tabLabel, { color }]}>{meta.label}</Text>
-        <View style={[styles.activeDot, focused ? styles.activeDotOn : styles.activeDotOff]} />
+        {meta.icon ? <AppIcon color={color} filled={focused} name={meta.icon} /> : null}
+        <Text style={[styles.tabLabel, { color }, focused && styles.tabLabelOn]}>{meta.label}</Text>
       </Pressable>
     );
   };
 
   return (
     <View pointerEvents="box-none" style={styles.tabBarWrap}>
-      <View style={[styles.tabBarShell, { height: barHeight, paddingBottom: bottomPad }]}>
-        <View style={styles.tabRow}>{state.routes.map((route) => renderTab(route))}</View>
+      <View style={[styles.tabBarShell, { paddingBottom: bottomPad }]}>
+        <View style={styles.tabRow}>{state.routes.map((route, i) => renderTab(route, i))}</View>
       </View>
     </View>
   );
@@ -119,47 +116,65 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   tabBarWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
     bottom: 0,
-    paddingHorizontal: BAR_SIDE_INSET,
+    left: 0,
+    position: 'absolute',
+    right: 0,
   },
   tabBarShell: {
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: BAR_TOP_RADIUS,
     borderTopRightRadius: BAR_TOP_RADIUS,
-    overflow: 'hidden',
-    ...shadows.soft,
+    paddingHorizontal: 8,
+    paddingTop: 10,
+    shadowColor: '#5A69AA',
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 12,
   },
   tabRow: {
-    alignItems: 'center',
-    flex: 1,
+    alignItems: 'flex-end',
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
+    height: ROW_HEIGHT,
   },
   tabItem: {
     alignItems: 'center',
     flex: 1,
-    gap: 2,
+    gap: 4,
+    height: ROW_HEIGHT,
     justifyContent: 'center',
-    minHeight: 48,
+  },
+  centerItem: {
+    alignItems: 'center',
+    flex: 1,
+    height: ROW_HEIGHT,
+    justifyContent: 'flex-end',
+    paddingBottom: 7,
+  },
+  fabRing: {
+    borderRadius: (FAB_SIZE + 10) / 2,
+    padding: 5,
+    position: 'absolute',
+    top: -45,
+  },
+  fabRingOn: {
+    backgroundColor: 'rgba(107, 140, 255, 0.18)',
+  },
+  fab: {
+    alignItems: 'center',
+    borderRadius: FAB_SIZE / 2,
+    height: FAB_SIZE,
+    justifyContent: 'center',
+    width: FAB_SIZE,
+    ...shadows.plus,
   },
   tabLabel: {
     fontSize: 11,
+    fontWeight: '500',
+    lineHeight: 14,
+  },
+  tabLabelOn: {
     fontWeight: '600',
-  },
-  activeDot: {
-    borderRadius: 3,
-    height: 4,
-    marginTop: 2,
-    width: 4,
-  },
-  activeDotOn: {
-    backgroundColor: colors.accentBlue,
-  },
-  activeDotOff: {
-    backgroundColor: 'transparent',
   },
 });

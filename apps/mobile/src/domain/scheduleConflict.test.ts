@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createScheduleItem } from './schedule.ts';
-import { findConflicts, overlappingIds, summarizeConflicts } from './scheduleConflict.ts';
+import { findConflicts, summarizeConflicts } from './scheduleConflict.ts';
 
 function at(day: string, hour: number, minute = 0): string {
   const [y, m, d] = day.split('-').map(Number);
@@ -52,17 +52,4 @@ test('summarizeConflicts Korean copy', () => {
     ]),
     /2개/,
   );
-});
-
-test('overlappingIds marks every item that overlaps another, ignoring skipped', () => {
-  const day = '2026-12-07';
-  const gym = createScheduleItem({ title: 'Gym', kind: 'event', startsAt: at(day, 10), endsAt: at(day, 12) });
-  const meet = createScheduleItem({ title: 'Meet', kind: 'event', startsAt: at(day, 11), endsAt: at(day, 12) });
-  const lunch = createScheduleItem({ title: 'Lunch', kind: 'event', startsAt: at(day, 12), endsAt: at(day, 13) });
-  const skipped = {
-    ...createScheduleItem({ title: 'Skip', kind: 'event', startsAt: at(day, 12, 30), endsAt: at(day, 13) }),
-    status: 'skipped' as const,
-  };
-  const ids = overlappingIds([gym, meet, lunch, skipped]);
-  assert.deepEqual([...ids].sort(), [gym.id, meet.id].sort());
 });

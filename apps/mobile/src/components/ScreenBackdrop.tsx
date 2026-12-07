@@ -18,8 +18,8 @@ export function ScreenBackdrop({
     <View style={styles.root}>
       <LinearGradient
         colors={[...colorsForVariant]}
-        end={{ x: 1, y: 1 }}
-        locations={variant === 'assistant' ? [0, 0.45, 1] : [0, 0.55, 1]}
+        end={{ x: 0.3, y: 1 }}
+        locations={variant === 'assistant' ? [0, 0.5, 1] : [0, 0.45, 1]}
         start={{ x: 0, y: 0 }}
         style={StyleSheet.absoluteFill}
       />

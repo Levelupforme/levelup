@@ -40,6 +40,7 @@ export const shadows = {
 } as const;
 
 export const gradients = {
-  screen: [colors.lavender, colors.background, colors.peach] as const,
-  assistant: ['#E8E4FF', '#F6F0FF', '#FFE8DC'] as const,
+  screen: ['#E2E5FF', '#F2F3FB', '#F7F7FA'] as const,
+  assistant: ['#FBE9E2', '#F2EDFA', '#E5E6FB'] as const,
+  fab: ['#A3B4FF', '#7B93FF', '#6378F2'] as const,
 } as const;

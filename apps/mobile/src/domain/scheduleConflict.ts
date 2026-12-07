@@ -35,16 +35,6 @@ export function findConflicts(
   return conflicts;
 }
 
-/** Ids of non-skipped items that overlap at least one other item. */
-export function overlappingIds(items: ScheduleItem[]): Set<string> {
-  const ids = new Set<string>();
-  const active = items.filter((item) => item.status !== 'skipped');
-  for (const item of active) {
-    if (findConflicts(active, item, { ignoreId: item.id }).length > 0) ids.add(item.id);
-  }
-  return ids;
-}
-
 export function summarizeConflicts(conflicts: ScheduleConflict[]): string {
   if (conflicts.length === 0) return '';
   if (conflicts.length === 1) return `"${conflicts[0].title}"와(과) 시간이 겹쳐요.`;

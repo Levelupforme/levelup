@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { AppIcon, SparkleIcon } from '@/src/components/AppIcon';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { parseAssistantIntent } from '@/src/domain/assistantIntent';
@@ -79,6 +80,13 @@ function formatDraftTime(slots: ScheduleDraftSlots): string {
   return end ? `${slots.dayISO} ${start}–${end}` : `${slots.dayISO} ${start}`;
 }
 
+function nowStamp(d = new Date()): string {
+  const h = d.getHours();
+  const period = h < 12 ? '오전' : '오후';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `오늘, ${period} ${h12}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 function confirmIntro(): string {
   return '초안이에요. 테마를 바꾸거나 수정한 뒤, 확정하면 오늘 일정에 넣어요.';
 }
@@ -93,6 +101,7 @@ export default function AssistantScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<ScrollView>(null);
   const savingRef = useRef(false);
+  const [openedAt] = useState(() => nowStamp());
   const dayISO = localDayISO();
   const homeLabel = homeLabelOf(places);
 
@@ -209,9 +218,10 @@ export default function AssistantScreen() {
         <View style={styles.content}>
           <View style={styles.header}>
             <View style={styles.botBadge}>
-              <Text style={styles.botGlyph}>✦</Text>
+              <SparkleIcon color={colors.accentBlue} size={20} />
             </View>
-            <Text style={styles.title}>AI로 일정 만들기</Text>
+            <Text style={styles.title}>AI 비서</Text>
+            <View style={styles.headerSpacer} />
           </View>
 
           <ScrollView
@@ -220,9 +230,15 @@ export default function AssistantScreen() {
             showsVerticalScrollIndicator={false}
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
           >
+            <Text style={styles.stamp}>{openedAt}</Text>
+            <View style={styles.botBubble}>
+              <Text style={styles.bubbleText}>
+                안녕하세요! 무엇을 할까요? 일정에서 가장 좋은 시간을 찾아 드릴게요.
+              </Text>
+            </View>
             {messages.map((m) =>
               m.role === 'bot' ? (
-                <SoftCard key={m.id} style={styles.botBubble}>
+                <View key={m.id} style={styles.botBubble}>
                   <Text style={styles.bubbleText}>{m.text}</Text>
                   {m.navigate ? (
                     <Pressable
@@ -235,7 +251,7 @@ export default function AssistantScreen() {
                       </Text>
                     </Pressable>
                   ) : null}
-                </SoftCard>
+                </View>
               ) : (
                 <View key={m.id} style={styles.userBubble}>
                   <Text style={styles.userBubbleText}>{m.text}</Text>
@@ -259,14 +275,20 @@ export default function AssistantScreen() {
                 travelHint={sensitiveEnabled ? session.travelHint : null}
               />
             ) : null}
-            {busy ? <Text style={styles.analyzing}>● 생각 중...</Text> : null}
+            {busy ? (
+              <View style={styles.analyzingRow}>
+                <View style={[styles.analyzingDot, { backgroundColor: colors.peach }]} />
+                <View style={[styles.analyzingDot, { backgroundColor: colors.accentBlue }]} />
+                <Text style={styles.analyzing}>분석 중...</Text>
+              </View>
+            ) : null}
           </ScrollView>
 
           <View style={styles.composer}>
             <TextInput
               onChangeText={setDraft}
               onSubmitEditing={() => void send()}
-              placeholder="예: 11시 운동"
+              placeholder="메시지 입력... (예: 11시 운동)"
               placeholderTextColor={colors.textMuted}
               returnKeyType="send"
               style={styles.input}
@@ -277,7 +299,9 @@ export default function AssistantScreen() {
               onPress={() => void send()}
               style={({ pressed }) => [styles.sendButton, pressed && styles.pressed]}
             >
-              <Text style={styles.sendGlyph}>➤</Text>
+              <View style={styles.sendIcon}>
+                <AppIcon color={colors.text} name="send" size={18} />
+              </View>
             </Pressable>
           </View>
         </View>
@@ -316,7 +340,7 @@ function ConfirmDraftCard({
   const showNotes = editing || Boolean(slots.notes);
 
   return (
-    <SoftCard style={styles.botBubble}>
+    <SoftCard style={[styles.botBubble, styles.confirmCard]}>
       <Text style={styles.cardEyebrow}>초안</Text>
       {editing ? (
         <View style={styles.editBlock}>
@@ -435,44 +459,53 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    justifyContent: 'space-between',
   },
   botBadge: {
     alignItems: 'center',
     backgroundColor: colors.card,
     borderRadius: radii.pill,
-    height: 36,
+    height: 42,
     justifyContent: 'center',
-    width: 36,
+    width: 42,
     ...shadows.soft,
   },
-  botGlyph: {
-    color: colors.accentBlue,
-    fontSize: 16,
-    fontWeight: '800',
+  headerSpacer: {
+    width: 42,
   },
   title: {
     color: colors.text,
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 17,
+    fontWeight: '500',
+  },
+  stamp: {
+    alignSelf: 'center',
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '400',
   },
   thread: {
     flexGrow: 1,
-    gap: 14,
+    gap: 12,
     paddingBottom: 8,
   },
   botBubble: {
     alignSelf: 'flex-start',
+    backgroundColor: colors.card,
+    borderRadius: 20,
     gap: 10,
-    maxWidth: '88%',
+    maxWidth: '86%',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    width: '88%',
+  },
+  confirmCard: {
+    width: '86%',
   },
   bubbleText: {
     color: colors.text,
     fontSize: 15,
-    lineHeight: 22,
+    fontWeight: '400',
+    lineHeight: 23,
   },
   cardEyebrow: {
     color: colors.accentBlue,
@@ -573,7 +606,7 @@ const styles = StyleSheet.create({
   userBubble: {
     alignSelf: 'flex-end',
     backgroundColor: colors.chipActive,
-    borderRadius: 22,
+    borderRadius: 20,
     maxWidth: '80%',
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -581,14 +614,25 @@ const styles = StyleSheet.create({
   userBubbleText: {
     color: colors.card,
     fontSize: 15,
-    fontWeight: '600',
-    lineHeight: 22,
+    fontWeight: '500',
+    lineHeight: 23,
+  },
+  analyzingRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    marginLeft: 4,
+  },
+  analyzingDot: {
+    borderRadius: 3,
+    height: 6,
+    width: 6,
   },
   analyzing: {
     color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-    marginLeft: 8,
+    fontSize: 14,
+    fontWeight: '400',
+    marginLeft: 4,
   },
   composer: {
     alignItems: 'center',
@@ -596,8 +640,9 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     flexDirection: 'row',
     gap: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 6,
+    paddingVertical: 6,
     ...shadows.soft,
   },
   input: {
@@ -607,18 +652,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  sendIcon: {
+    transform: [{ rotate: '90deg' }],
+  },
   sendButton: {
     alignItems: 'center',
-    backgroundColor: colors.accentBlue,
+    backgroundColor: '#F2F3F8',
     borderRadius: radii.pill,
-    height: 40,
+    height: 42,
     justifyContent: 'center',
-    width: 40,
-  },
-  sendGlyph: {
-    color: colors.card,
-    fontSize: 16,
-    fontWeight: '700',
+    width: 42,
   },
   pressed: { opacity: 0.85 },
 });

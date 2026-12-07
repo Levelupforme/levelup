@@ -19,10 +19,10 @@ export function ProgressRing({
   inProgress,
   left,
   rate,
-  size = 118,
+  size = 76,
   style,
 }: ProgressRingProps) {
-  const stroke = 12;
+  const stroke = 10;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const completedLen = circumference * (total === 0 ? 0 : completed / total);
@@ -36,12 +36,6 @@ export function ProgressRing({
       accessibilityValue={{ min: 0, max: 100, now: Math.round(Math.max(0, Math.min(1, rate)) * 100) }}
       style={[styles.wrap, style]}
     >
-      <View style={styles.legend}>
-        <LegendDot color={colors.completed} label={`${completed}개 완료`} />
-        <LegendDot color={colors.inProgress} label={`${inProgress}개 진행 중`} />
-        <LegendDot color={colors.remaining} label={`${left}개 남음`} />
-      </View>
-
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
           <Circle
@@ -56,44 +50,53 @@ export function ProgressRing({
             strokeWidth={stroke}
             transform={`rotate(-90 ${size / 2} ${size / 2})`}
           />
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            fill="none"
-            r={radius}
-            stroke={colors.inProgress}
-            strokeDasharray={`${inProgressLen} ${circumference}`}
-            strokeDashoffset={-completedLen}
-            strokeLinecap="round"
-            strokeWidth={stroke}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            fill="none"
-            r={radius}
-            stroke={colors.completed}
-            strokeDasharray={`${completedLen} ${circumference}`}
-            strokeLinecap="round"
-            strokeWidth={stroke}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
+          {inProgressLen > 0 ? (
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              fill="none"
+              r={radius}
+              stroke={colors.inProgress}
+              strokeDasharray={`${inProgressLen} ${circumference}`}
+              strokeDashoffset={-completedLen}
+              strokeLinecap="round"
+              strokeWidth={stroke}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          ) : null}
+          {completedLen > 0 ? (
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              fill="none"
+              r={radius}
+              stroke={colors.completed}
+              strokeDasharray={`${completedLen} ${circumference}`}
+              strokeLinecap="round"
+              strokeWidth={stroke}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          ) : null}
         </Svg>
-        <View style={styles.centerLabel}>
-          <Text style={styles.centerCount}>{total}</Text>
-          <Text style={styles.centerCaption}>오늘 일정</Text>
-        </View>
+      </View>
+
+      <View style={styles.legend}>
+        <LegendStat color={colors.completed} count={completed} caption="완료" />
+        <LegendStat color={colors.inProgress} count={inProgress} caption="진행 중" />
+        <LegendStat color={colors.remaining} count={left} caption="남음" />
       </View>
     </View>
   );
 }
 
-function LegendDot({ color, label }: { color: string; label: string }) {
+function LegendStat({ color, count, caption }: { color: string; count: number; caption: string }) {
   return (
-    <View style={styles.legendRow}>
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={styles.legendText}>{label}</Text>
+    <View style={styles.stat}>
+      <View style={styles.statTop}>
+        <View style={[styles.dot, { backgroundColor: color }]} />
+        <Text style={styles.statCount}>{`${count}개`}</Text>
+      </View>
+      <Text style={styles.statCaption}>{caption}</Text>
     </View>
   );
 }
@@ -102,44 +105,36 @@ const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 18,
-    justifyContent: 'space-between',
+    gap: 16,
     width: '100%',
   },
   legend: {
     flex: 1,
-    gap: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
-  legendRow: {
+  stat: {
+    gap: 2,
+  },
+  statTop: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: 6,
   },
   dot: {
     borderRadius: 999,
-    height: 10,
-    width: 10,
+    height: 8,
+    width: 8,
   },
-  legendText: {
+  statCount: {
     color: colors.text,
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
   },
-  centerLabel: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerCount: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  centerCaption: {
+  statCaption: {
     color: colors.textMuted,
     fontSize: 12,
-    fontWeight: '600',
-    marginTop: 2,
+    fontWeight: '500',
+    marginLeft: 14,
   },
 });

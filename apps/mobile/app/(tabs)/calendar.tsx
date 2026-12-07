@@ -2,13 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AppIcon } from '@/src/components/AppIcon';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
-import { Timeline } from '@/src/components/Timeline';
+import { DayGrid, WeekGrid } from '@/src/components/ScheduleGrid';
 import { TodoList } from '@/src/components/TodoList';
 import { WeekStrip } from '@/src/components/WeekStrip';
 import { THEME_META, normalizeTheme, type LifeTheme } from '@/src/domain/lifeTheme';
-import { schedulesForDay } from '@/src/domain/schedule';
-import { overlappingIds } from '@/src/domain/scheduleConflict';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
@@ -49,6 +48,18 @@ function dayKeyFromInstant(iso: string): string {
   return `${y}-${m}-${day}`;
 }
 
+function shiftDay(dayISO: string, deltaDays: number): string {
+  const d = dateFromDayISO(dayISO);
+  d.setDate(d.getDate() + deltaDays);
+  return localDayISO(d);
+}
+
+function shiftMonth(dayISO: string, delta: number): string {
+  const d = dateFromDayISO(dayISO);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + delta + 1, 0).getDate();
+  return localDayISO(new Date(d.getFullYear(), d.getMonth() + delta, Math.min(d.getDate(), lastDay)));
+}
+
 function monthLabel(dayISO: string) {
   const date = dateFromDayISO(dayISO);
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월`;
@@ -77,13 +88,12 @@ export default function CalendarScreen() {
   const { dayISO, items, setDayISO, toggle } = useSchedule();
   const { applyCheckin, ready: progressReady } = useProgress();
   const [mode, setMode] = useState<ViewMode>('day');
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const params = useLocalSearchParams<{ view?: string }>();
   const [view, setView] = useState<CalendarView>(params.view === 'todo' ? 'todo' : 'schedule');
   useEffect(() => {
     if (params.view === 'todo') setView('todo');
   }, [params.view]);
-  const dayItems = useMemo(() => schedulesForDay(items, dayISO), [items, dayISO]);
-  const dayOverlaps = useMemo(() => overlappingIds(dayItems), [dayItems]);
   const itemDays = useMemo(() => new Set(items.map((item) => localDayISO(new Date(item.startsAt)))), [items]);
   const dayThemeColor = useMemo(() => {
     const map = new Map<string, LifeTheme>();
@@ -107,6 +117,14 @@ export default function CalendarScreen() {
   return (
     <ScreenBackdrop>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.topBar}>
+          <View style={styles.topSpacer} />
+          <Text style={styles.topTitle}>캘린더</Text>
+          <View style={styles.searchButton}>
+            <AppIcon color={colors.text} name="search" size={18} />
+          </View>
+        </View>
+
         <View style={styles.viewControl}>
           {views.map((item) => {
             const active = view === item.value;
@@ -129,26 +147,60 @@ export default function CalendarScreen() {
         ) : (
           <>
             <View style={styles.header}>
-              <Text style={styles.month}>{monthLabel(dayISO)}</Text>
-              <View style={styles.modeControl}>
-                {modes.map((item) => {
-                  const active = mode === item.value;
-                  return (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      key={item.value}
-                      onPress={() => setMode(item.value)}
-                      style={[styles.modeButton, active && styles.modeButtonActive]}
-                    >
-                      <Text style={[styles.modeText, active && styles.modeTextActive]}>{item.label}</Text>
-                    </Pressable>
-                  );
-                })}
+              <View style={styles.monthNav}>
+                <Pressable
+                  accessibilityLabel="이전 달"
+                  accessibilityRole="button"
+                  hitSlop={10}
+                  onPress={() => setDayISO(shiftMonth(dayISO, -1))}
+                >
+                  <Text style={styles.monthArrow}>‹</Text>
+                </Pressable>
+                <Text style={styles.month}>{monthLabel(dayISO)}</Text>
+                <Pressable
+                  accessibilityLabel="다음 달"
+                  accessibilityRole="button"
+                  hitSlop={10}
+                  onPress={() => setDayISO(shiftMonth(dayISO, 1))}
+                >
+                  <Text style={styles.monthArrow}>›</Text>
+                </Pressable>
+              </View>
+              <View>
+                <Pressable
+                  accessibilityLabel="보기 방식"
+                  accessibilityRole="button"
+                  onPress={() => setModeMenuOpen((open) => !open)}
+                  style={styles.modePill}
+                >
+                  <Text style={styles.modePillText}>{modes.find((m) => m.value === mode)?.label}</Text>
+                  <Text style={styles.modeCaret}>⌄</Text>
+                </Pressable>
+                {modeMenuOpen ? (
+                  <View style={styles.modeMenu}>
+                    {modes.map((item) => {
+                      const active = mode === item.value;
+                      return (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          key={item.value}
+                          onPress={() => {
+                            setMode(item.value);
+                            setModeMenuOpen(false);
+                          }}
+                          style={[styles.modeOption, active && styles.modeOptionActive]}
+                        >
+                          <Text style={[styles.modeText, active && styles.modeTextActive]}>{item.label}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
               </View>
             </View>
 
-            <WeekStrip items={items} onSelect={setDayISO} selectedDayISO={dayISO} />
+            {mode !== 'week' ? <WeekStrip items={items} onSelect={setDayISO} selectedDayISO={dayISO} /> : null}
 
             {mode === 'month' ? (
               <View style={styles.monthGrid}>
@@ -191,14 +243,26 @@ export default function CalendarScreen() {
                 })}
               </View>
             ) : (
-              <Timeline
+              mode === 'week' ? (
+              <WeekGrid
                 dayISO={dayISO}
-                items={dayItems}
+                items={items}
+                onPressItem={(id) => router.push(`/schedule/${id}`)}
+                onSelectDay={(iso) => {
+                  setDayISO(iso);
+                  setMode('day');
+                }}
+                onShiftWeek={(delta) => setDayISO(shiftDay(dayISO, delta))}
+              />
+              ) : (
+              <DayGrid
+                dayISO={dayISO}
+                items={items}
                 onPressItem={(id) => router.push(`/schedule/${id}`)}
                 onToggle={onToggle}
-                overlappingIds={dayOverlaps}
                 showNowLine={dayISO === today}
               />
+              )
             )}
           </>
         )}
@@ -214,66 +278,117 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 8,
   },
-  header: {
+  topBar: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  month: {
-    color: colors.text,
-    flex: 1,
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    paddingRight: 12,
+  topSpacer: {
+    width: 42,
   },
-  viewControl: {
+  topTitle: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '500',
+  },
+  searchButton: {
+    alignItems: 'center',
     backgroundColor: colors.card,
     borderRadius: radii.pill,
-    flexDirection: 'row',
-    padding: 4,
+    height: 42,
+    justifyContent: 'center',
+    width: 42,
     ...shadows.soft,
   },
-  viewButton: {
+  header: {
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    zIndex: 10,
+  },
+  monthNav: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 14,
+  },
+  monthArrow: {
+    color: colors.text,
+    fontSize: 26,
+    fontWeight: '400',
+  },
+  month: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '500',
+    letterSpacing: -0.4,
+  },
+  viewControl: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  viewButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
     borderRadius: radii.pill,
-    flex: 1,
+    paddingHorizontal: 18,
     paddingVertical: 10,
   },
   viewButtonActive: {
-    backgroundColor: colors.chipActive,
+    backgroundColor: colors.card,
+    ...shadows.soft,
   },
   viewText: {
     color: colors.textMuted,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '500',
   },
   viewTextActive: {
-    color: colors.card,
+    color: colors.text,
   },
-  modeControl: {
+  modePill: {
+    alignItems: 'center',
     backgroundColor: colors.card,
     borderRadius: radii.pill,
     flexDirection: 'row',
-    padding: 4,
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     ...shadows.soft,
   },
-  modeButton: {
-    alignItems: 'center',
-    borderRadius: radii.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+  modePillText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '500',
   },
-  modeButtonActive: {
-    backgroundColor: colors.chipActive,
+  modeCaret: {
+    color: colors.textMuted,
+    fontSize: 14,
+    marginTop: -6,
+  },
+  modeMenu: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 4,
+    position: 'absolute',
+    right: 0,
+    top: 46,
+    width: 96,
+    ...shadows.soft,
+  },
+  modeOption: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  modeOptionActive: {
+    backgroundColor: colors.background,
   },
   modeText: {
     color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '500',
   },
   modeTextActive: {
-    color: colors.card,
+    color: colors.text,
   },
   monthGrid: {
     backgroundColor: colors.card,
@@ -301,12 +416,12 @@ const styles = StyleSheet.create({
     width: `${100 / 7}%`,
   },
   monthCellActive: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.chipActive,
   },
   monthDay: {
     color: colors.text,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '500',
   },
   monthDayActive: {
     color: colors.card,
