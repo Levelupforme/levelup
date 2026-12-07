@@ -107,7 +107,7 @@ export function buildAssistantReply(intent: AssistantIntent, ctx: AssistantConte
       return { text: explainThemeBalance(themeMinutesForMonth(ctx.items, ctx.dayISO), '이번 달') };
     case 'review_summary': {
       const latest = [...ctx.reviews].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
-      if (!latest) return { text: '아직 회고가 없어요. 통계 탭에서 오늘 회고를 남겨 보세요.' };
+      if (!latest) return { text: '아직 회고가 없어요. 프로필에서 오늘 회고를 남겨 보세요.' };
       const rate = Math.round((latest.metrics.completionRate ?? 0) * 100);
       return {
         text: `최근 회고 (${latest.dayISO})\n이행률 ${rate}%\n${latest.memo.trim() || '메모 없음'}`,

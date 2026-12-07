@@ -11,17 +11,25 @@ import {
   View,
 } from 'react-native';
 
-import { requestAssistantChat } from '@/src/api/assistantClient';
-import { apiFetch } from '@/src/api/client';
-import { clearToken } from '@/src/api/deviceAuth';
+import { AppIcon, SparkleIcon } from '@/src/components/AppIcon';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { parseAssistantIntent } from '@/src/domain/assistantIntent';
+import { buildAssistantReply, type AssistantNavigate } from '@/src/domain/assistantReply';
+import { LIFE_THEMES, themeLabel, type LifeTheme } from '@/src/domain/lifeTheme';
+import type { ScheduleItem } from '@/src/domain/schedule';
+import { findConflicts, summarizeConflicts } from '@/src/domain/scheduleConflict';
 import {
-  buildAssistantReply,
-  type AssistantNavigate,
-  type AssistantProposal,
-} from '@/src/domain/assistantReply';
+  applyInterviewAnswer,
+  buildConfirmDraft,
+  missingInterviewQuestions,
+  parseScheduleUtterance,
+  shouldStartDraftSession,
+  slotsToCreateInput,
+  type InterviewQuestion,
+  type ScheduleDraftSlots,
+} from '@/src/domain/scheduleDraft';
+import { usePrivacy } from '@/src/state/PrivacyContext';
 import { useReview } from '@/src/state/ReviewContext';
 import { useSchedule } from '@/src/state/ScheduleContext';
 import { colors, radii, shadows } from '@/src/theme/tokens';
@@ -30,10 +38,18 @@ type ChatMessage = {
   id: string;
   role: 'bot' | 'user';
   text: string;
-  proposal?: AssistantProposal;
   navigate?: AssistantNavigate;
-  proposalDone?: boolean;
 };
+
+type DraftSession =
+  | { phase: 'idle' }
+  | { phase: 'interview'; slots: ScheduleDraftSlots; current: InterviewQuestion }
+  | {
+      phase: 'confirm';
+      slots: ScheduleDraftSlots;
+      travelHint: string | null;
+      editing: boolean;
+    };
 
 function localDayISO(d = new Date()): string {
   const y = d.getFullYear();
@@ -46,31 +62,98 @@ function newId() {
   return `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function homeLabelOf(
+  places: { label: string; name: string }[],
+): string {
+  const home = places.find((place) => place.label === 'home' && place.name.trim());
+  return home?.name.trim() || '집';
+}
+
+function blankToNull(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+function formatDraftTime(slots: ScheduleDraftSlots): string {
+  const start = slots.startHM ?? '09:00';
+  const end = slots.endHM ?? '';
+  return end ? `${slots.dayISO} ${start}–${end}` : `${slots.dayISO} ${start}`;
+}
+
+function nowStamp(d = new Date()): string {
+  const h = d.getHours();
+  const period = h < 12 ? '오전' : '오후';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `오늘, ${period} ${h12}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function confirmIntro(): string {
+  return '초안이에요. 테마를 바꾸거나 수정한 뒤, 확정하면 오늘 일정에 넣어요.';
+}
+
 export default function AssistantScreen() {
   const { items, add } = useSchedule();
   const { state: reviewState } = useReview();
+  const { sensitiveEnabled, places } = usePrivacy();
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'bot',
-      text: '오늘 일정·회고·빈 시간·테마·계획 세션을 물어보세요. 예: "주간 계획", "이번 주 테마", "저녁 7시에 운동 넣어줘". 일정 추가는 확인 후에만 반영해요.',
-    },
-  ]);
+  const [session, setSession] = useState<DraftSession>({ phase: 'idle' });
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<ScrollView>(null);
+  const savingRef = useRef(false);
+  const [openedAt] = useState(() => nowStamp());
   const dayISO = localDayISO();
+  const homeLabel = homeLabelOf(places);
 
   const ctx = useMemo(
     () => ({ dayISO, items, reviews: reviewState.reviews }),
     [dayISO, items, reviewState.reviews],
   );
 
-  async function assistantFetch(path: string, init?: RequestInit): Promise<Response> {
-    const res = await apiFetch(path, init);
-    if (res.status !== 401) return res;
-    await clearToken();
-    return apiFetch(path, init);
+  function pushBot(text: string, extra?: Partial<ChatMessage>) {
+    setMessages((prev) => [...prev, { id: newId(), role: 'bot', text, ...extra }]);
+  }
+
+  function enterDraftFromUtterance(text: string) {
+    const slots = parseScheduleUtterance(text, dayISO);
+    const missing = missingInterviewQuestions(slots, { sensitiveEnabled });
+    if (missing[0]) {
+      setSession({ phase: 'interview', slots, current: missing[0] });
+      pushBot(missing[0].prompt);
+      return;
+    }
+    const confirm = buildConfirmDraft(slots, { sensitiveEnabled, homeLabel });
+    setSession({
+      phase: 'confirm',
+      slots: confirm.slots,
+      travelHint: confirm.travelHint,
+      editing: false,
+    });
+    pushBot(confirmIntro());
+  }
+
+  function answerInterview(text: string, current: Extract<DraftSession, { phase: 'interview' }>) {
+    const nextSlots = applyInterviewAnswer(current.slots, current.current.id, text);
+    const missing = missingInterviewQuestions(nextSlots, { sensitiveEnabled });
+    if (missing[0]) {
+      setSession({ phase: 'interview', slots: nextSlots, current: missing[0] });
+      pushBot(missing[0].prompt);
+      return;
+    }
+    const confirm = buildConfirmDraft(nextSlots, { sensitiveEnabled, homeLabel });
+    setSession({
+      phase: 'confirm',
+      slots: confirm.slots,
+      travelHint: confirm.travelHint,
+      editing: false,
+    });
+    pushBot(confirmIntro());
+  }
+
+  function replyWithQuery(text: string) {
+    const intent = parseAssistantIntent(text);
+    const reply = buildAssistantReply(intent, ctx);
+    pushBot(reply.text, { navigate: reply.navigate });
   }
 
   async function send() {
@@ -78,80 +161,51 @@ export default function AssistantScreen() {
     if (!text || busy) return;
     setBusy(true);
     setDraft('');
-    const userMsg: ChatMessage = { id: newId(), role: 'user', text };
-    const history = messages
-      .filter((m) => m.id !== 'welcome')
-      .slice(-12)
-      .map((m) => ({
-        role: (m.role === 'bot' ? 'assistant' : 'user') as 'assistant' | 'user',
-        content: m.text,
-      }));
-    history.push({ role: 'user', content: text });
-
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [...prev, { id: newId(), role: 'user', text }]);
     try {
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul';
-      const remote = await requestAssistantChat(
-        {
-          message: text,
-          messages: history,
-          context: {
-            dayISO,
-            nowISO: new Date().toISOString(),
-            timezone,
-            schedules: items,
-            reviews: reviewState.reviews,
-          },
-        },
-        assistantFetch,
-      );
-
-      if (remote.ok) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: newId(),
-            role: 'bot',
-            text: remote.text,
-            proposal: remote.proposal,
-            navigate: remote.navigate,
-          },
-        ]);
-      } else {
-        const intent = parseAssistantIntent(text);
-        const reply = buildAssistantReply(intent, ctx);
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: newId(),
-            role: 'bot',
-            text: reply.text,
-            proposal: reply.proposal,
-            navigate: reply.navigate,
-          },
-        ]);
+      if (session.phase === 'interview') {
+        answerInterview(text, session);
+        return;
       }
+      if (shouldStartDraftSession(text, dayISO)) {
+        enterDraftFromUtterance(text);
+        return;
+      }
+      replyWithQuery(text);
     } finally {
       setBusy(false);
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     }
   }
 
-  async function confirmProposal(messageId: string, proposal: AssistantProposal) {
-    await add({
-      title: proposal.title,
-      kind: proposal.kind,
-      category: proposal.category,
-      startsAt: proposal.startsAt,
-      endsAt: proposal.endsAt,
+  function patchConfirm(patch: Partial<ScheduleDraftSlots>) {
+    setSession((prev) => {
+      if (prev.phase !== 'confirm') return prev;
+      const slots = { ...prev.slots, ...patch };
+      const confirm = buildConfirmDraft(slots, { sensitiveEnabled, homeLabel });
+      return { ...prev, slots: confirm.slots, travelHint: confirm.travelHint };
     });
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === messageId
-          ? { ...m, proposalDone: true, text: `${m.text}\n\n추가했어요: ${proposal.title}` }
-          : m,
-      ),
-    );
+  }
+
+  async function confirmDraft() {
+    if (session.phase !== 'confirm' || busy || savingRef.current) return;
+    savingRef.current = true;
+    setBusy(true);
+    try {
+      const slots = session.slots;
+      const input = slotsToCreateInput(slots);
+      await add({
+        ...input,
+        place: slots.place ?? input.place,
+        notes: slots.notes ?? input.notes,
+      });
+      setSession({ phase: 'idle' });
+      pushBot(`추가했어요: ${input.title}`);
+    } finally {
+      savingRef.current = false;
+      setBusy(false);
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+    }
   }
 
   return (
@@ -164,9 +218,10 @@ export default function AssistantScreen() {
         <View style={styles.content}>
           <View style={styles.header}>
             <View style={styles.botBadge}>
-              <Text style={styles.botGlyph}>✦</Text>
+              <SparkleIcon color={colors.accentBlue} size={20} />
             </View>
-            <Text style={styles.title}>Assistant</Text>
+            <Text style={styles.title}>AI 비서</Text>
+            <View style={styles.headerSpacer} />
           </View>
 
           <ScrollView
@@ -175,19 +230,16 @@ export default function AssistantScreen() {
             showsVerticalScrollIndicator={false}
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
           >
+            <Text style={styles.stamp}>{openedAt}</Text>
+            <View style={styles.botBubble}>
+              <Text style={styles.bubbleText}>
+                안녕하세요! 무엇을 할까요? 일정에서 가장 좋은 시간을 찾아 드릴게요.
+              </Text>
+            </View>
             {messages.map((m) =>
               m.role === 'bot' ? (
-                <SoftCard key={m.id} style={styles.botBubble}>
+                <View key={m.id} style={styles.botBubble}>
                   <Text style={styles.bubbleText}>{m.text}</Text>
-                  {m.proposal && !m.proposalDone ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => void confirmProposal(m.id, m.proposal!)}
-                      style={({ pressed }) => [styles.confirmBtn, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.confirmText}>확인 · 일정 추가</Text>
-                    </Pressable>
-                  ) : null}
                   {m.navigate ? (
                     <Pressable
                       accessibilityRole="button"
@@ -199,21 +251,44 @@ export default function AssistantScreen() {
                       </Text>
                     </Pressable>
                   ) : null}
-                </SoftCard>
+                </View>
               ) : (
                 <View key={m.id} style={styles.userBubble}>
                   <Text style={styles.userBubbleText}>{m.text}</Text>
                 </View>
               ),
             )}
-            {busy ? <Text style={styles.analyzing}>● 생각 중...</Text> : null}
+            {session.phase === 'confirm' ? (
+              <ConfirmDraftCard
+                confirmDisabled={busy}
+                editing={session.editing}
+                onChangeTheme={(theme) => patchConfirm({ theme })}
+                onConfirm={() => void confirmDraft()}
+                onPatch={patchConfirm}
+                onToggleEdit={() =>
+                  setSession((prev) =>
+                    prev.phase === 'confirm' ? { ...prev, editing: !prev.editing } : prev,
+                  )
+                }
+                conflictNote={draftConflictNote(items, session.slots)}
+                slots={session.slots}
+                travelHint={sensitiveEnabled ? session.travelHint : null}
+              />
+            ) : null}
+            {busy ? (
+              <View style={styles.analyzingRow}>
+                <View style={[styles.analyzingDot, { backgroundColor: colors.peach }]} />
+                <View style={[styles.analyzingDot, { backgroundColor: colors.accentBlue }]} />
+                <Text style={styles.analyzing}>분석 중...</Text>
+              </View>
+            ) : null}
           </ScrollView>
 
           <View style={styles.composer}>
             <TextInput
               onChangeText={setDraft}
               onSubmitEditing={() => void send()}
-              placeholder="메시지 입력"
+              placeholder="메시지 입력... (예: 11시 운동)"
               placeholderTextColor={colors.textMuted}
               returnKeyType="send"
               style={styles.input}
@@ -224,12 +299,151 @@ export default function AssistantScreen() {
               onPress={() => void send()}
               style={({ pressed }) => [styles.sendButton, pressed && styles.pressed]}
             >
-              <Text style={styles.sendGlyph}>➤</Text>
+              <View style={styles.sendIcon}>
+                <AppIcon color={colors.text} name="send" size={18} />
+              </View>
             </Pressable>
           </View>
         </View>
       </KeyboardAvoidingView>
     </ScreenBackdrop>
+  );
+}
+
+function draftConflictNote(items: ScheduleItem[], slots: ScheduleDraftSlots): string | null {
+  if (!slots.startHM) return null;
+  const conflicts = findConflicts(items, slotsToCreateInput(slots));
+  return conflicts.length > 0 ? `주의: ${summarizeConflicts(conflicts)}` : null;
+}
+
+function ConfirmDraftCard({
+  slots,
+  travelHint,
+  conflictNote,
+  editing,
+  confirmDisabled,
+  onToggleEdit,
+  onChangeTheme,
+  onPatch,
+  onConfirm,
+}: {
+  slots: ScheduleDraftSlots;
+  travelHint: string | null;
+  conflictNote: string | null;
+  editing: boolean;
+  confirmDisabled: boolean;
+  onToggleEdit: () => void;
+  onChangeTheme: (theme: LifeTheme) => void;
+  onPatch: (patch: Partial<ScheduleDraftSlots>) => void;
+  onConfirm: () => void;
+}) {
+  const showNotes = editing || Boolean(slots.notes);
+
+  return (
+    <SoftCard style={[styles.botBubble, styles.confirmCard]}>
+      <Text style={styles.cardEyebrow}>초안</Text>
+      {editing ? (
+        <View style={styles.editBlock}>
+          <Field label="제목" onChangeText={(title) => onPatch({ title })} value={slots.title} />
+          <Field
+            label="시작"
+            onChangeText={(startHM) => onPatch({ startHM: blankToNull(startHM) })}
+            value={slots.startHM ?? ''}
+          />
+          <Field
+            label="종료"
+            onChangeText={(endHM) => onPatch({ endHM: blankToNull(endHM) })}
+            value={slots.endHM ?? ''}
+          />
+          <Field
+            label="장소"
+            onChangeText={(place) => onPatch({ place: blankToNull(place) })}
+            value={slots.place ?? ''}
+          />
+          {showNotes ? (
+            <Field
+              label="기타"
+              onChangeText={(notes) => onPatch({ notes: blankToNull(notes) })}
+              value={slots.notes ?? ''}
+            />
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.summaryBlock}>
+          <Text style={styles.bubbleText}>제목  {slots.title}</Text>
+          <Text style={styles.bubbleText}>시간  {formatDraftTime(slots)}</Text>
+          <Text style={styles.bubbleText}>장소  {slots.place || '없음'}</Text>
+          {showNotes ? <Text style={styles.bubbleText}>기타  {slots.notes}</Text> : null}
+        </View>
+      )}
+
+      <Text style={styles.chipLabel}>테마</Text>
+      <View style={styles.themeRow}>
+        {LIFE_THEMES.map((theme) => {
+          const active = slots.theme === theme;
+          return (
+            <Pressable
+              key={theme}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => onChangeTheme(theme)}
+              style={[styles.themeChip, active && styles.themeChipActive]}
+            >
+              <Text style={[styles.themeChipText, active && styles.themeChipTextActive]}>
+                {themeLabel(theme)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {travelHint ? <Text style={styles.hint}>{travelHint}</Text> : null}
+      {conflictNote ? <Text style={styles.conflictNote}>{conflictNote}</Text> : null}
+
+      <View style={styles.actionRow}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onToggleEdit}
+          style={({ pressed }) => [styles.editBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.editBtnText}>{editing ? '미리보기' : '수정'}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: confirmDisabled }}
+          disabled={confirmDisabled}
+          onPress={onConfirm}
+          style={({ pressed }) => [
+            styles.confirmBtnGrow,
+            (pressed || confirmDisabled) && styles.pressed,
+          ]}
+        >
+          <Text style={styles.confirmText}>확정</Text>
+        </Pressable>
+      </View>
+    </SoftCard>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChangeText,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <TextInput
+        onChangeText={onChangeText}
+        placeholderTextColor={colors.textMuted}
+        style={styles.fieldInput}
+        value={value}
+      />
+    </View>
   );
 }
 
@@ -245,48 +459,143 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    justifyContent: 'space-between',
   },
   botBadge: {
     alignItems: 'center',
     backgroundColor: colors.card,
     borderRadius: radii.pill,
-    height: 36,
+    height: 42,
     justifyContent: 'center',
-    width: 36,
+    width: 42,
     ...shadows.soft,
   },
-  botGlyph: {
-    color: colors.accentBlue,
-    fontSize: 16,
-    fontWeight: '800',
+  headerSpacer: {
+    width: 42,
   },
   title: {
     color: colors.text,
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 17,
+    fontWeight: '500',
+  },
+  stamp: {
+    alignSelf: 'center',
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '400',
   },
   thread: {
     flexGrow: 1,
-    gap: 14,
+    gap: 12,
     paddingBottom: 8,
   },
   botBubble: {
     alignSelf: 'flex-start',
+    backgroundColor: colors.card,
+    borderRadius: 20,
     gap: 10,
-    maxWidth: '88%',
+    maxWidth: '86%',
     paddingHorizontal: 16,
     paddingVertical: 14,
+  },
+  confirmCard: {
+    width: '86%',
   },
   bubbleText: {
     color: colors.text,
     fontSize: 15,
-    lineHeight: 22,
+    fontWeight: '400',
+    lineHeight: 23,
+  },
+  cardEyebrow: {
+    color: colors.accentBlue,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  summaryBlock: { gap: 4 },
+  editBlock: { gap: 10 },
+  field: { gap: 6 },
+  fieldLabel: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  fieldInput: {
+    backgroundColor: colors.background,
+    borderRadius: 14,
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  chipLabel: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  themeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  themeChip: {
+    backgroundColor: colors.background,
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  themeChipActive: {
+    backgroundColor: colors.chipActive,
+  },
+  themeChipText: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  themeChipTextActive: {
+    color: colors.card,
+  },
+  hint: {
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  conflictNote: {
+    color: colors.danger,
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  editBtn: {
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    borderRadius: radii.pill,
+    flex: 1,
+    paddingVertical: 10,
+  },
+  editBtnText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
   },
   confirmBtn: {
     alignItems: 'center',
     backgroundColor: colors.accentBlue,
     borderRadius: radii.pill,
+    paddingVertical: 10,
+  },
+  confirmBtnGrow: {
+    alignItems: 'center',
+    backgroundColor: colors.accentBlue,
+    borderRadius: radii.pill,
+    flex: 1,
     paddingVertical: 10,
   },
   confirmText: {
@@ -297,7 +606,7 @@ const styles = StyleSheet.create({
   userBubble: {
     alignSelf: 'flex-end',
     backgroundColor: colors.chipActive,
-    borderRadius: 22,
+    borderRadius: 20,
     maxWidth: '80%',
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -305,14 +614,25 @@ const styles = StyleSheet.create({
   userBubbleText: {
     color: colors.card,
     fontSize: 15,
-    fontWeight: '600',
-    lineHeight: 22,
+    fontWeight: '500',
+    lineHeight: 23,
+  },
+  analyzingRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    marginLeft: 4,
+  },
+  analyzingDot: {
+    borderRadius: 3,
+    height: 6,
+    width: 6,
   },
   analyzing: {
     color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-    marginLeft: 8,
+    fontSize: 14,
+    fontWeight: '400',
+    marginLeft: 4,
   },
   composer: {
     alignItems: 'center',
@@ -320,8 +640,9 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     flexDirection: 'row',
     gap: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 6,
+    paddingVertical: 6,
     ...shadows.soft,
   },
   input: {
@@ -331,18 +652,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  sendIcon: {
+    transform: [{ rotate: '90deg' }],
+  },
   sendButton: {
     alignItems: 'center',
-    backgroundColor: colors.accentBlue,
+    backgroundColor: '#F2F3F8',
     borderRadius: radii.pill,
-    height: 40,
+    height: 42,
     justifyContent: 'center',
-    width: 40,
-  },
-  sendGlyph: {
-    color: colors.card,
-    fontSize: 16,
-    fontWeight: '700',
+    width: 42,
   },
   pressed: { opacity: 0.85 },
 });

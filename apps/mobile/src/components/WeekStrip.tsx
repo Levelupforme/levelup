@@ -65,15 +65,14 @@ export function WeekStrip({ items, onSelect, selectedDayISO }: WeekStripProps) {
             <Text style={[styles.weekLabel, active && styles.weekLabelActive]}>{weekLabels[day.getDay()]}</Text>
             <View style={[styles.dateBubble, active && styles.dateBubbleActive]}>
               <Text style={[styles.dateText, active && styles.dateTextActive]}>{day.getDate()}</Text>
+              <View
+                style={[
+                  styles.dot,
+                  hasItem && styles.dotFilled,
+                  hasItem && dotColor ? { backgroundColor: dotColor } : null,
+                ]}
+              />
             </View>
-            <View
-              style={[
-                styles.dot,
-                hasItem && styles.dotFilled,
-                hasItem && dotColor ? { backgroundColor: dotColor } : null,
-                active && styles.dotActive,
-              ]}
-            />
           </Pressable>
         );
       })}
@@ -83,33 +82,32 @@ export function WeekStrip({ items, onSelect, selectedDayISO }: WeekStripProps) {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.card,
-    borderRadius: radii.card,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: 10,
-    ...shadows.soft,
+    paddingVertical: 4,
   },
   day: {
     alignItems: 'center',
     flex: 1,
-    gap: 7,
-    paddingVertical: 6,
+    gap: 10,
   },
   weekLabel: {
     color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '400',
   },
   weekLabelActive: {
     color: colors.text,
   },
   dateBubble: {
     alignItems: 'center',
+    backgroundColor: colors.card,
     borderRadius: radii.pill,
-    height: 34,
+    gap: 2,
+    height: 42,
     justifyContent: 'center',
-    width: 34,
+    width: 42,
+    ...shadows.soft,
   },
   dateBubbleActive: {
     backgroundColor: colors.chipActive,
@@ -117,20 +115,17 @@ const styles = StyleSheet.create({
   dateText: {
     color: colors.text,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '500',
   },
   dateTextActive: {
     color: colors.card,
   },
   dot: {
     borderRadius: radii.pill,
-    height: 5,
-    width: 5,
-  },
-  dotActive: {
-    backgroundColor: 'transparent',
+    height: 4,
+    width: 4,
   },
   dotFilled: {
-    backgroundColor: colors.peach,
+    backgroundColor: '#FF6B3D',
   },
 });

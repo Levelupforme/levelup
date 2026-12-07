@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createScheduleItem, schedulesForDay, toggleComplete } from './schedule.ts';
+import { createScheduleItem, schedulesForDay, toggleComplete, updateScheduleItem } from './schedule.ts';
 
 test('createScheduleItem assigns id and pending status', () => {
   const item = createScheduleItem({
@@ -64,4 +64,50 @@ test('toggleComplete sets completedAt and clears it on undo', () => {
   const undone = toggleComplete(done, '2026-12-06T13:00:00.000Z');
   assert.equal(undone.status, 'pending');
   assert.equal(undone.completedAt, null);
+});
+
+test('createScheduleItem keeps place people notes', () => {
+  const item = createScheduleItem({
+    title: '운동',
+    kind: 'event',
+    category: 'body',
+    startsAt: '2026-12-07T11:00:00.000Z',
+    endsAt: '2026-12-07T12:00:00.000Z',
+    place: '헬스장',
+    people: '민수',
+    notes: '',
+  });
+  assert.equal(item.place, '헬스장');
+  assert.equal(item.people, '민수');
+  assert.equal(item.notes, '');
+});
+
+test('updateScheduleItem patches fields, keeps id and status, clears blank optionals', () => {
+  const item = {
+    ...createScheduleItem({
+      title: 'Gym',
+      kind: 'event',
+      category: 'body',
+      startsAt: '2026-12-06T07:00:00.000Z',
+      endsAt: '2026-12-06T08:00:00.000Z',
+      place: '헬스장',
+    }),
+    status: 'completed' as const,
+    completedAt: '2026-12-06T07:50:00.000Z',
+  };
+  const next = updateScheduleItem(item, {
+    title: '  Swim ',
+    category: 'spirit',
+    startsAt: '2026-12-06T09:00:00.000Z',
+    endsAt: '2026-12-06T10:00:00.000Z',
+    place: '',
+    notes: '수영복',
+  });
+  assert.equal(next.id, item.id);
+  assert.equal(next.status, 'completed');
+  assert.equal(next.title, 'Swim');
+  assert.equal(next.category, 'spirit');
+  assert.equal(next.startsAt, '2026-12-06T09:00:00.000Z');
+  assert.equal('place' in next, false);
+  assert.equal(next.notes, '수영복');
 });
