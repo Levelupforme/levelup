@@ -65,3 +65,19 @@ test('toggleComplete sets completedAt and clears it on undo', () => {
   assert.equal(undone.status, 'pending');
   assert.equal(undone.completedAt, null);
 });
+
+test('createScheduleItem keeps place people notes', () => {
+  const item = createScheduleItem({
+    title: '운동',
+    kind: 'event',
+    category: 'body',
+    startsAt: '2026-12-07T11:00:00.000Z',
+    endsAt: '2026-12-07T12:00:00.000Z',
+    place: '헬스장',
+    people: '민수',
+    notes: '',
+  });
+  assert.equal(item.place, '헬스장');
+  assert.equal(item.people, '민수');
+  assert.equal(item.notes, '');
+});

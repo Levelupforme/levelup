@@ -10,7 +10,13 @@ export type ScheduleRepository = {
 };
 
 function normalizeItem(raw: ScheduleItem): ScheduleItem {
-  return { ...raw, category: normalizeTheme(raw.category) };
+  return {
+    ...raw,
+    category: normalizeTheme(raw.category),
+    ...(raw.place !== undefined ? { place: raw.place } : {}),
+    ...(raw.people !== undefined ? { people: raw.people } : {}),
+    ...(raw.notes !== undefined ? { notes: raw.notes } : {}),
+  };
 }
 
 export function parseStoredSchedules(raw: string | null): ScheduleItem[] {

@@ -202,7 +202,7 @@ export default function HomeScreen() {
           <SoftCard style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>오늘의 일정을 추가해 보세요</Text>
             <Text style={styles.emptyDescription}>
-              가운데 + 버튼으로 첫 일정을 만들 수 있어요.
+              AI 탭에서 첫 일정을 만들 수 있어요.
               {weeklyPlanUnlocked ? ' 다음 주는 주간 계획 세션으로 한꺼번에 짜도 좋아요.' : ''}
             </Text>
           </SoftCard>
