@@ -50,7 +50,7 @@ export type AssistantOrchestratorDeps = {
 function defaultTimeoutMs(): number {
   const parsed = Number.parseInt(process.env.ASSISTANT_TIMEOUT_MS ?? '', 10);
   if (Number.isFinite(parsed) && parsed >= 1000) return parsed;
-  return 15_000;
+  return 25_000;
 }
 
 function normalizeConversation(

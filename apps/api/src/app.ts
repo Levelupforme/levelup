@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { requireAuth, type AuthVars } from './middleware/auth.ts';
 import { registerAssistantRoutes, type AssistantRouteDeps } from './routes/assistant.ts';
 import { authRoutes } from './routes/auth.ts';
@@ -14,6 +15,7 @@ export type CreateAppOptions = {
 
 export function createApp(opts?: CreateAppOptions) {
   const app = new Hono();
+  app.use('*', cors());
   app.get('/health', (c) => c.json({ ok: true }));
   app.route('/v1/auth', authRoutes);
   app.route('/v1/calendar/google', googleCallbackRoutes);

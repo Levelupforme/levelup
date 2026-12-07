@@ -11,6 +11,9 @@ import {
   View,
 } from 'react-native';
 
+import { requestAssistantChat } from '@/src/api/assistantClient';
+import { apiFetch } from '@/src/api/client';
+import { clearToken } from '@/src/api/deviceAuth';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { parseAssistantIntent } from '@/src/domain/assistantIntent';
@@ -63,26 +66,71 @@ export default function AssistantScreen() {
     [dayISO, items, reviewState.reviews],
   );
 
+  async function assistantFetch(path: string, init?: RequestInit): Promise<Response> {
+    const res = await apiFetch(path, init);
+    if (res.status !== 401) return res;
+    await clearToken();
+    return apiFetch(path, init);
+  }
+
   async function send() {
     const text = draft.trim();
     if (!text || busy) return;
     setBusy(true);
     setDraft('');
     const userMsg: ChatMessage = { id: newId(), role: 'user', text };
+    const history = messages
+      .filter((m) => m.id !== 'welcome')
+      .slice(-12)
+      .map((m) => ({
+        role: (m.role === 'bot' ? 'assistant' : 'user') as 'assistant' | 'user',
+        content: m.text,
+      }));
+    history.push({ role: 'user', content: text });
+
     setMessages((prev) => [...prev, userMsg]);
     try {
-      const intent = parseAssistantIntent(text);
-      const reply = buildAssistantReply(intent, ctx);
-      setMessages((prev) => [
-        ...prev,
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul';
+      const remote = await requestAssistantChat(
         {
-          id: newId(),
-          role: 'bot',
-          text: reply.text,
-          proposal: reply.proposal,
-          navigate: reply.navigate,
+          message: text,
+          messages: history,
+          context: {
+            dayISO,
+            nowISO: new Date().toISOString(),
+            timezone,
+            schedules: items,
+            reviews: reviewState.reviews,
+          },
         },
-      ]);
+        assistantFetch,
+      );
+
+      if (remote.ok) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: newId(),
+            role: 'bot',
+            text: remote.text,
+            proposal: remote.proposal,
+            navigate: remote.navigate,
+          },
+        ]);
+      } else {
+        const intent = parseAssistantIntent(text);
+        const reply = buildAssistantReply(intent, ctx);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: newId(),
+            role: 'bot',
+            text: reply.text,
+            proposal: reply.proposal,
+            navigate: reply.navigate,
+          },
+        ]);
+      }
     } finally {
       setBusy(false);
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));

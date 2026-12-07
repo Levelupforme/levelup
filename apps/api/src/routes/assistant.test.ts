@@ -6,7 +6,7 @@ import { GOLDEN_CASES } from '../assistant/eval/goldenCases.ts';
 import { InMemoryAssistantMemoryStore } from '../assistant/memoryStore.ts';
 import { AssistantTimeoutError } from '../assistant/orchestrator.ts';
 import { getToolSpecs } from '../assistant/tools/registry.ts';
-import { signUserToken } from '../auth/jwt.ts';
+import { signUserToken, verifyUserToken } from '../auth/jwt.ts';
 
 function makeAdapter(
   fn: (input: RunAgentLoopInput) => Promise<RunAgentLoopOutput>,
@@ -419,5 +419,38 @@ test('GOLDEN_CASES dataset has >= 30 valid cases referencing registered tools', 
     ]) {
       assert.ok(toolNames.has(t), `unknown tool ${t} in case ${c.id}`);
     }
+  }
+});
+
+test('POST /v1/auth/device falls back locally without DATABASE_URL and app serves CORS headers', async () => {
+  const prevDb = process.env.DATABASE_URL;
+  delete process.env.DATABASE_URL;
+  try {
+    const app = createApp();
+    const authRes = await app.request('/v1/auth/device', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost:8081',
+      },
+      body: JSON.stringify({ deviceId: 'local-web-test-device' }),
+    });
+    assert.equal(authRes.status, 200);
+    assert.equal(authRes.headers.get('access-control-allow-origin'), '*');
+    const authBody = (await authRes.json()) as { token: string; userId: string };
+    assert.ok(authBody.userId.startsWith('local_'));
+    assert.equal(await verifyUserToken(authBody.token), authBody.userId);
+
+    const preflight = await app.request('/v1/assistant/chat', {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'http://localhost:8081',
+        'access-control-request-method': 'POST',
+      },
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
+  } finally {
+    if (prevDb !== undefined) process.env.DATABASE_URL = prevDb;
   }
 });
