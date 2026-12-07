@@ -5,6 +5,7 @@ import {
   buildConfirmDraft,
   missingInterviewQuestions,
   parseScheduleUtterance,
+  shouldStartDraftSession,
   slotsToCreateInput,
 } from './scheduleDraft.ts';
 
@@ -42,13 +43,53 @@ test('applyInterviewAnswer fills end time', () => {
   assert.equal(next.endHM, '12:00');
 });
 
-test('slotsToCreateInput builds ISO range and keeps theme', () => {
+test('slotsToCreateInput builds UTC ISO range and keeps theme', () => {
   let slots = parseScheduleUtterance('11시 운동', '2026-12-07');
   slots = applyInterviewAnswer(slots, 'end', '12시');
   const input = slotsToCreateInput(slots);
   assert.equal(input.category, 'body');
-  assert.ok(input.startsAt.includes('2026-12-07'));
+  assert.equal(input.startsAt, new Date(2026, 11, 7, 11, 0).toISOString());
+  assert.equal(input.endsAt, new Date(2026, 11, 7, 12, 0).toISOString());
+  assert.match(input.startsAt, /Z$/);
   assert.ok(input.endsAt > input.startsAt);
+  const afternoon = new Date(2026, 11, 7, 14, 0).toISOString();
+  assert.ok(input.startsAt.localeCompare(afternoon) < 0);
+});
+
+test('slotsToCreateInput wraps overnight end onto the next local day', () => {
+  const slots = parseScheduleUtterance('23시부터 1시까지 운동', '2026-12-07');
+  const input = slotsToCreateInput(slots);
+  assert.equal(input.startsAt, new Date(2026, 11, 7, 23, 0).toISOString());
+  assert.equal(input.endsAt, new Date(2026, 11, 8, 1, 0).toISOString());
+  assert.ok(input.endsAt > input.startsAt);
+});
+
+test('slotsToCreateInput requires startHM', () => {
+  const slots = parseScheduleUtterance('운동하기', '2026-12-07');
+  assert.equal(slots.startHM, null);
+  assert.throws(() => slotsToCreateInput(slots), /시작/);
+});
+
+test('parseScheduleUtterance applies 저녁/오후 meridiem before stripping title', () => {
+  const evening = parseScheduleUtterance('저녁 7시 운동', '2026-12-07');
+  assert.equal(evening.startHM, '19:00');
+  assert.match(evening.title, /운동/);
+  assert.equal(evening.title.includes('저녁'), false);
+  const pm = parseScheduleUtterance('오후 3시 미팅', '2026-12-07');
+  assert.equal(pm.startHM, '15:00');
+});
+
+test('missingInterviewQuestions asks for start when clock is missing', () => {
+  const slots = parseScheduleUtterance('운동하기', '2026-12-07');
+  const qs = missingInterviewQuestions(slots, { sensitiveEnabled: false });
+  assert.deepEqual(qs.map((q) => q.id), ['start', 'end']);
+});
+
+test('shouldStartDraftSession does not start a draft for lookup intents with a clock', () => {
+  assert.equal(shouldStartDraftSession('오늘 11시 일정 보여줘', '2026-12-07'), false);
+  assert.equal(shouldStartDraftSession('이번 주 11시 일정', '2026-12-07'), false);
+  assert.equal(shouldStartDraftSession('빈 시간 11시에 있어?', '2026-12-07'), false);
+  assert.equal(shouldStartDraftSession('11시 운동', '2026-12-07'), true);
 });
 
 test('buildConfirmDraft travelHint only when sensitive ON and place set', () => {

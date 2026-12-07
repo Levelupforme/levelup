@@ -1,3 +1,4 @@
+import { parseAssistantIntent, type AssistantIntent } from './assistantIntent.ts';
 import { classifyTheme, type LifeTheme } from './lifeTheme.ts';
 
 export type ScheduleDraftSlots = {
@@ -12,7 +13,7 @@ export type ScheduleDraftSlots = {
 };
 
 export type InterviewQuestion = {
-  id: 'end' | 'place' | 'people';
+  id: 'start' | 'end' | 'place' | 'people';
   prompt: string;
 };
 
@@ -28,6 +29,7 @@ export type ScheduleCreateInput = {
 };
 
 const KNOWN_PLACES = ['헬스장', '헬스', '회사', '교회', '카페', '공원', '사무실', '집', 'gym'];
+const CREATE_HINT = /운동|약속|미팅|넣어|추가/;
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -38,8 +40,30 @@ function toHM(hour: number, minute: number): string | null {
   return `${pad2(hour)}:${pad2(minute)}`;
 }
 
-function parseClock(hourStr: string, minuteStr?: string | undefined): string | null {
-  return toHM(Number(hourStr), minuteStr ? Number(minuteStr) : 0);
+function meridiemBefore(text: string, matchStart: number): string {
+  const matches = [...text.slice(0, matchStart).matchAll(/오전|오후|\bam\b|\bpm\b/gi)];
+  return (matches.at(-1)?.[0] ?? '').toLowerCase();
+}
+
+function applyMeridiem(hour: number, text: string, matchStart: number): number {
+  const meridiem = meridiemBefore(text, matchStart);
+  if (meridiem === '오후' || meridiem === 'pm') {
+    if (hour < 12) hour += 12;
+  } else if (meridiem === '오전' || meridiem === 'am') {
+    if (hour === 12) hour = 0;
+  } else if (/저녁|밤/.test(text) && hour < 12) {
+    hour += 12;
+  }
+  return hour;
+}
+
+function parseClock(
+  hourStr: string,
+  minuteStr: string | undefined,
+  text: string,
+  matchStart: number,
+): string | null {
+  return toHM(applyMeridiem(Number(hourStr), text, matchStart), minuteStr ? Number(minuteStr) : 0);
 }
 
 function extractTimes(text: string): { startHM: string | null; endHM: string | null } {
@@ -47,18 +71,18 @@ function extractTimes(text: string): { startHM: string | null; endHM: string | n
   let endHM: string | null = null;
 
   const from = text.match(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?부터/);
-  if (from) startHM = parseClock(from[1], from[2]);
+  if (from) startHM = parseClock(from[1], from[2], text, from.index ?? 0);
 
   const until = text.match(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?까지/);
-  if (until) endHM = parseClock(until[1], until[2]);
+  if (until) endHM = parseClock(until[1], until[2], text, until.index ?? 0);
 
   const plains: string[] = [];
   for (const m of text.matchAll(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?(?!부터|까지)/g)) {
-    const hm = parseClock(m[1], m[2]);
+    const hm = parseClock(m[1], m[2], text, m.index ?? 0);
     if (hm) plains.push(hm);
   }
   for (const m of text.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)) {
-    const hm = toHM(Number(m[1]), Number(m[2]));
+    const hm = toHM(applyMeridiem(Number(m[1]), text, m.index ?? 0), Number(m[2]));
     if (hm) plains.push(hm);
   }
 
@@ -118,6 +142,9 @@ export function missingInterviewQuestions(
   opts: { sensitiveEnabled: boolean },
 ): InterviewQuestion[] {
   const qs: InterviewQuestion[] = [];
+  if (!slots.startHM) {
+    qs.push({ id: 'start', prompt: '몇 시에 하세요?' });
+  }
   if (!slots.endHM) {
     qs.push({ id: 'end', prompt: '언제까지 할 예정이세요?' });
   }
@@ -133,6 +160,10 @@ export function applyInterviewAnswer(
   answer: string,
 ): ScheduleDraftSlots {
   const trimmed = answer.trim();
+  if (questionId === 'start') {
+    const parsed = extractTimes(trimmed);
+    return { ...slots, startHM: parsed.startHM ?? parsed.endHM };
+  }
   if (questionId === 'end') {
     const parsed = extractTimes(trimmed);
     return { ...slots, endHM: parsed.endHM ?? parsed.startHM };
@@ -164,22 +195,57 @@ function addMinutes(hm: string, minutes: number): string {
   return `${pad2(nh)}:${pad2(nm)}`;
 }
 
-function toISO(dayISO: string, hm: string): string {
-  return `${dayISO}T${hm}:00`;
+function toISO(dayISO: string, hm: string, extraDays = 0): string {
+  const [y, m, d] = dayISO.split('-').map(Number);
+  const [h, min] = hm.split(':').map(Number);
+  return new Date(y, m - 1, d + extraDays, h, min, 0, 0).toISOString();
 }
 
 export function slotsToCreateInput(slots: ScheduleDraftSlots): ScheduleCreateInput {
-  const startHM = slots.startHM ?? '09:00';
+  if (!slots.startHM) {
+    throw new Error('시작 시간이 필요해요.');
+  }
+  const startHM = slots.startHM;
   const endHM = slots.endHM ?? addMinutes(startHM, 60);
+  const startsAt = toISO(slots.dayISO, startHM);
+  let endsAt = toISO(slots.dayISO, endHM);
+  if (endsAt <= startsAt) {
+    endsAt = toISO(slots.dayISO, endHM, 1);
+  }
   const input: ScheduleCreateInput = {
     title: slots.title,
     kind: 'event',
     category: slots.theme,
-    startsAt: toISO(slots.dayISO, startHM),
-    endsAt: toISO(slots.dayISO, endHM),
+    startsAt,
+    endsAt,
   };
   if (slots.place) input.place = slots.place;
   if (slots.people) input.people = slots.people;
   if (slots.notes) input.notes = slots.notes;
   return input;
+}
+
+function isLookupIntent(type: AssistantIntent['type']): boolean {
+  switch (type) {
+    case 'today':
+    case 'week':
+    case 'review_summary':
+    case 'theme_week':
+    case 'theme_month':
+    case 'plan_week':
+    case 'plan_month':
+    case 'suggest_slot':
+    case 'help':
+      return true;
+    default:
+      return false;
+  }
+}
+
+export function shouldStartDraftSession(text: string, dayISO: string): boolean {
+  const intent = parseAssistantIntent(text);
+  if (isLookupIntent(intent.type)) return false;
+  const slots = parseScheduleUtterance(text, dayISO);
+  if (slots.startHM) return true;
+  return CREATE_HINT.test(text);
 }

@@ -13,7 +13,7 @@ import {
 
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
-import { parseAssistantIntent, type AssistantIntent } from '@/src/domain/assistantIntent';
+import { parseAssistantIntent } from '@/src/domain/assistantIntent';
 import { buildAssistantReply, type AssistantNavigate } from '@/src/domain/assistantReply';
 import { LIFE_THEMES, themeLabel, type LifeTheme } from '@/src/domain/lifeTheme';
 import {
@@ -21,6 +21,7 @@ import {
   buildConfirmDraft,
   missingInterviewQuestions,
   parseScheduleUtterance,
+  shouldStartDraftSession,
   slotsToCreateInput,
   type InterviewQuestion,
   type ScheduleDraftSlots,
@@ -32,8 +33,6 @@ import { colors, radii, shadows } from '@/src/theme/tokens';
 
 const WELCOME_TEXT =
   'AI로 일정 만들기\n예: "11시 운동", "11시 민수랑 헬스장에서 운동하기"\n부족한 정보만 여쭤본 뒤 초안을 보여 드려요. 확정하기 전에는 일정에 넣지 않아요.\n오늘 일정·이번 주 테마·빈 시간도 물어볼 수 있어요.';
-
-const CREATE_HINT = /운동|약속|미팅|넣어|추가/;
 
 type ChatMessage = {
   id: string;
@@ -61,18 +60,6 @@ function localDayISO(d = new Date()): string {
 
 function newId() {
   return `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-}
-
-function isLookupIntent(type: AssistantIntent['type']): boolean {
-  return type !== 'unknown' && type !== 'add_event';
-}
-
-function shouldStartDraftSession(text: string, dayISO: string): boolean {
-  const slots = parseScheduleUtterance(text, dayISO);
-  if (slots.startHM) return true;
-  const intent = parseAssistantIntent(text);
-  if (isLookupIntent(intent.type)) return false;
-  return CREATE_HINT.test(text);
 }
 
 function homeLabelOf(
@@ -112,6 +99,7 @@ export default function AssistantScreen() {
     },
   ]);
   const scrollRef = useRef<ScrollView>(null);
+  const savingRef = useRef(false);
   const dayISO = localDayISO();
   const homeLabel = homeLabelOf(places);
 
@@ -198,7 +186,8 @@ export default function AssistantScreen() {
   }
 
   async function confirmDraft() {
-    if (session.phase !== 'confirm' || busy) return;
+    if (session.phase !== 'confirm' || busy || savingRef.current) return;
+    savingRef.current = true;
     setBusy(true);
     try {
       const slots = session.slots;
@@ -212,6 +201,7 @@ export default function AssistantScreen() {
       setSession({ phase: 'idle' });
       pushBot(`추가했어요: ${input.title}`);
     } finally {
+      savingRef.current = false;
       setBusy(false);
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     }
@@ -262,6 +252,7 @@ export default function AssistantScreen() {
             )}
             {session.phase === 'confirm' ? (
               <ConfirmDraftCard
+                confirmDisabled={busy}
                 editing={session.editing}
                 onChangeTheme={(theme) => patchConfirm({ theme })}
                 onConfirm={() => void confirmDraft()}
@@ -306,6 +297,7 @@ function ConfirmDraftCard({
   slots,
   travelHint,
   editing,
+  confirmDisabled,
   onToggleEdit,
   onChangeTheme,
   onPatch,
@@ -314,6 +306,7 @@ function ConfirmDraftCard({
   slots: ScheduleDraftSlots;
   travelHint: string | null;
   editing: boolean;
+  confirmDisabled: boolean;
   onToggleEdit: () => void;
   onChangeTheme: (theme: LifeTheme) => void;
   onPatch: (patch: Partial<ScheduleDraftSlots>) => void;
@@ -400,8 +393,13 @@ function ConfirmDraftCard({
         </Pressable>
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: confirmDisabled }}
+          disabled={confirmDisabled}
           onPress={onConfirm}
-          style={({ pressed }) => [styles.confirmBtnGrow, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.confirmBtnGrow,
+            (pressed || confirmDisabled) && styles.pressed,
+          ]}
         >
           <Text style={styles.confirmText}>확정</Text>
         </Pressable>
