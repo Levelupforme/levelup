@@ -6,6 +6,7 @@ import { apiFetch } from '@/src/api/client';
 import { beginGoogleConnect, runGoogleExport, runGoogleImport } from '@/src/api/googleCalendar';
 import { runTestPush } from '@/src/api/remoteNotify';
 import { syncPullAll } from '@/src/api/sync';
+import { readDeviceCalendars } from '@/src/calendar/deviceCalendar';
 import { ScreenBackdrop } from '@/src/components/ScreenBackdrop';
 import { SoftCard } from '@/src/components/SoftCard';
 import { UnlockList } from '@/src/components/UnlockList';
@@ -18,6 +19,7 @@ import { useFriends } from '@/src/state/FriendContext';
 import { usePrivacy } from '@/src/state/PrivacyContext';
 import { useProgress } from '@/src/state/ProgressContext';
 import { useReview } from '@/src/state/ReviewContext';
+import { useSchedule } from '@/src/state/ScheduleContext';
 import type { SavedPlace, SavedPlaceLabel } from '@/src/storage/privacyStore';
 import { colors, radii } from '@/src/theme/tokens';
 
@@ -60,6 +62,7 @@ function failureMessage(reason?: string) {
 export default function ProfileScreen() {
   const { profile, level, ready: progressReady, setDisplayName, xpProgress } = useProgress();
   const { myCode, publishMyProfile } = useFriends();
+  const { replaceDeviceItems } = useSchedule();
   const { ready, state, submitWeeklyCheck } = useReview();
   const { ready: privacyReady, sensitiveEnabled, places, setSensitiveEnabled, upsertPlace, removePlace } =
     usePrivacy();
@@ -71,6 +74,9 @@ export default function ProfileScreen() {
   const [googleStatus, setGoogleStatus] = useState('');
   const [googleIsError, setGoogleIsError] = useState(false);
   const [googleBusy, setGoogleBusy] = useState<'connect' | 'import' | 'export' | null>(null);
+  const [deviceBusy, setDeviceBusy] = useState(false);
+  const [deviceStatus, setDeviceStatus] = useState('');
+  const [deviceIsError, setDeviceIsError] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushStatus, setPushStatus] = useState('');
   const [pushIsError, setPushIsError] = useState(false);
@@ -191,6 +197,26 @@ export default function ProfileScreen() {
     } finally {
       googleBusyRef.current = null;
       setGoogleBusy(null);
+    }
+  }
+
+  async function handleDeviceImport() {
+    if (deviceBusy) return;
+    setDeviceBusy(true);
+    setDeviceStatus('');
+    try {
+      const result = await readDeviceCalendars();
+      if (result.ok) await replaceDeviceItems(result.items);
+      setDeviceIsError(!result.ok);
+      setDeviceStatus(
+        result.ok
+          ? result.items.length === 0
+            ? '앞으로 2주 동안 불러올 일정이 없어요.'
+            : `캘린더 ${result.calendars}개에서 일정 ${result.items.length}개를 불러왔어요.`
+          : result.message,
+      );
+    } finally {
+      setDeviceBusy(false);
     }
   }
 
@@ -557,6 +583,22 @@ export default function ProfileScreen() {
             <Text style={styles.btnText}>
               {monthPlanUnlocked ? '월·연 계획 열기' : '월·연 계획은 Lv5 해금'}
             </Text>
+          </Pressable>
+        </SoftCard>
+
+        <SoftCard style={styles.card}>
+          <Text style={styles.cardTitle}>폰 캘린더</Text>
+          <Text style={styles.empty}>
+            폰에 연결된 모든 캘린더(구글·삼성·아웃룩 등)의 앞으로 2주 일정을 불러와요.
+          </Text>
+          {deviceStatus ? <Text style={deviceIsError ? styles.error : styles.empty}>{deviceStatus}</Text> : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={deviceBusy}
+            onPress={() => void handleDeviceImport()}
+            style={({ pressed }) => [styles.btn, (pressed || deviceBusy) && styles.pressed]}
+          >
+            <Text style={styles.btnText}>{deviceBusy ? '불러오는 중…' : '폰 캘린더 불러오기'}</Text>
           </Pressable>
         </SoftCard>
 
