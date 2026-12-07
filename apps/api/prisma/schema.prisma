@@ -23,7 +23,9 @@ model User {
   reviewsUpdatedAt   DateTime?
   questsUpdatedAt    DateTime?
   friendsUpdatedAt   DateTime?
-  googleRefreshToken String?
-  googleCalendarId   String?
-  pushTokensJson     Json?
+  googleRefreshToken       String?
+  googleCalendarId         String?
+  pushTokensJson           Json?
+  assistantMemoryJson      Json?
+  assistantMemoryUpdatedAt DateTime?
 }

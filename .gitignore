@@ -2,3 +2,5 @@
 .worktrees/
 .superpowers/
 apps/api/.env
+.env
+.DS_Store

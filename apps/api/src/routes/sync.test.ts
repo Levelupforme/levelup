@@ -105,11 +105,13 @@ test('GET is empty until PUT, then round-trips a replaced document', async (t) =
     schedules: [{ id: 'a', title: 'Gym' }],
     progress: { xp: 3, level: 1 },
     reviews: { entries: [{ id: 'r1', text: 'ok' }] },
+    quests: [{ id: 'q1', title: 'Walk' }],
   } as const;
   const replacements = {
     schedules: [{ id: 'b', title: 'Read' }],
     progress: { xp: 9, level: 2 },
     reviews: { entries: [] },
+    quests: [{ id: 'q2', title: 'Run' }],
   } as const;
 
   await withUser(async ({ token }) => {
