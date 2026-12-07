@@ -15,7 +15,14 @@ export type CreateAppOptions = {
 
 export function createApp(opts?: CreateAppOptions) {
   const app = new Hono();
-  app.use('*', cors());
+  const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  app.use(
+    '*',
+    cors({ origin: process.env.NODE_ENV === 'production' ? allowedOrigins : '*' }),
+  );
   app.get('/health', (c) => c.json({ ok: true }));
   app.route('/v1/auth', authRoutes);
   app.route('/v1/calendar/google', googleCallbackRoutes);

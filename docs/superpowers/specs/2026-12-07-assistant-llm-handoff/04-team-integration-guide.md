@@ -224,6 +224,8 @@ curl -s -X DELETE http://localhost:8787/v1/assistant/memory \
 
 ## 4.5 모바일 AI 탭 연동
 
+운영 환경에서는 `NODE_ENV=production`으로 설정하고 `CORS_ALLOWED_ORIGINS`에 허용할 웹 앱 주소를 쉼표로 구분해 지정한다. 운영 환경의 디바이스 인증은 DB를 사용할 수 없을 때 503을 반환한다. 개발 환경의 임시 인증은 `AUTH_DISABLE_LOCAL_FALLBACK=1`로 끌 수 있다.
+
 - `apps/mobile/app/(tabs)/assistant.tsx`는 로컬 일정 인터뷰가 진행 중이면 해당 인터뷰를 이어간다. 그 외에는 최근 메시지 최대 12개, 현재 시각과 타임존, 일정·회고를 `requestAssistantChat`에 보낸다. JWT가 만료되어 401을 받으면 토큰을 갱신해 한 번 재시도한다. 501, 5xx, 타임아웃, 네트워크 실패 시 기존 일정 인터뷰 또는 조회 응답을 사용한다.
 - `assistantClient.ts`의 `proposalToDraftSlots`는 UTC ISO를 기기의 현지 날짜와 시작·종료 시각으로 바꾼다. `category`는 테마에, 선택 필드인 `place`와 `notes`는 장소와 메모에 매핑한다. 기존 초안 카드에서 내용을 확인하거나 수정한 뒤 **확정**을 누르면 `ScheduleContext.add`가 저장한다.
 - 시작이나 종료 시각이 빠진 일정 추가 요청에는 필요한 정보만 한 줄로 되묻는다. 사용자가 시간 선택을 맡기면 가능한 시간을 찾아 제안할 수 있다.

@@ -17,7 +17,8 @@ authRoutes.post('/device', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
   const { deviceId } = parsed.data;
 
-  const allowFallback = process.env.AUTH_DISABLE_LOCAL_FALLBACK !== '1';
+  const allowFallback =
+    process.env.NODE_ENV !== 'production' && process.env.AUTH_DISABLE_LOCAL_FALLBACK !== '1';
   let userId: string | null = null;
 
   if (process.env.DATABASE_URL) {
@@ -28,8 +29,8 @@ authRoutes.post('/device', async (c) => {
         update: {},
       });
       userId = user.id;
-    } catch (err) {
-      if (!allowFallback) throw err;
+    } catch {
+      if (!allowFallback) return c.json({ error: 'database_unavailable' }, 503);
     }
   }
 
